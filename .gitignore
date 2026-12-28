@@ -1,0 +1,24 @@
+# Credenciais
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+client_secret*.json
+service-account*.json
+kaggle.json
+secrets/
+
+# Artefatos por execução: gravações, transcrições e vídeos
+jobs/
+
+# Python e ferramentas
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+node_modules/
