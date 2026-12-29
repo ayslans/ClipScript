@@ -1,0 +1,9 @@
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+language: pt-BR
+reviews:
+  profile: chill
+  path_filters:
+    - "!frontend/package-lock.json"
+  auto_review:
+    enabled: true
+    drafts: false
