@@ -15,6 +15,9 @@ secrets/
 # Artefatos por execução: gravações, transcrições e vídeos
 jobs/
 
+# Perfil de voz: dado biométrico, nunca publicar
+voices/
+
 # Python e ferramentas
 __pycache__/
 *.py[cod]
@@ -22,3 +25,5 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 node_modules/
+.next/
+next-env.d.ts

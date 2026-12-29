@@ -1,0 +1,6 @@
+.env
+jobs/
+**/__pycache__/
+.pytest_cache/
+voices/
+.ruff_cache/
