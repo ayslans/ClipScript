@@ -383,6 +383,32 @@ def test_graph_from_example_to_video(monkeypatch, tmp_path):
     assert not (job / "scenes").exists()
 
 
+def test_route_input():
+    assert graph.route_input({"script_path": "roteiro.txt"}) == "narrate"
+    assert graph.route_input({"script_path": ""}) == "ingest"
+
+
+@needs_ffmpeg
+def test_graph_from_script_to_video(monkeypatch, tmp_path):
+    profile = tmp_path / "voices" / "default"
+    profile.mkdir(parents=True)
+    (profile / "partitura.json").write_text('{"median_midi": 48.0}', encoding="utf-8")
+    monkeypatch.setenv("OPENAI_API_KEY", "teste")
+    calls = fake_llm(monkeypatch)
+    fake_transcriber(monkeypatch, FIRST, SECOND)
+    fake_narrator(monkeypatch)
+    script = tmp_path / "jobs" / "ab12cd34" / "intermediate" / "roteiro.txt"
+    script.parent.mkdir(parents=True)
+    script.write_text(SCRIPT, encoding="utf-8")
+    steps = []
+    output = runner.run_job(tmp_path, "ab12cd34", str(script), profile, steps.append)
+
+    assert steps == ["narrate", "plan_scenes", "render"]
+    assert inspect_media_impl(output, str(tmp_path))["has_audio"]
+    assert json.loads((script.parent / "narracao.json").read_text(encoding="utf-8"))["text"] == SCRIPT
+    assert calls == [schemas.ScenePlan]
+
+
 @pytest.mark.parametrize(
     ("args", "message"),
     [(["https://evil.com/a", "--narrar"], "Use um link"), (["https://youtu.be/a"], "arquivo não encontrado")],
