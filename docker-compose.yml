@@ -10,7 +10,7 @@ services:
     environment:
       WHISPER_MODEL: small
       DRIVE_FOLDER: /drive/drive
-    # Sem login: a porta fica acessível só nesta máquina.
+    # A porta fica acessível só nesta máquina.
     ports: ["127.0.0.1:8000:8000"]
     restart: unless-stopped
     mem_limit: 3500m
