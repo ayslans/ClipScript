@@ -11,6 +11,10 @@ from app.agent.nodes.rendering import fail_node, plan_scenes_node, render_node
 from app.agent.state import PipelineState
 
 
+def route_input(state: PipelineState) -> Literal["ingest", "narrate"]:
+    return "narrate" if state["script_path"] else "ingest"
+
+
 def route_after_transcribe(state: PipelineState) -> Literal["write_script", "storyboard", "plan_scenes"]:
     if state["voice_dir"]:
         return "write_script"
@@ -40,7 +44,7 @@ def build_video_agent_graph():
     workflow.add_node("render", render_node)
     workflow.add_node("fail", fail_node)
 
-    workflow.add_edge(START, "ingest")
+    workflow.add_conditional_edges(START, route_input)
     workflow.add_edge("ingest", "preprocess_audio")
     workflow.add_edge("preprocess_audio", "transcribe")
     workflow.add_conditional_edges("transcribe", route_after_transcribe)

@@ -5,14 +5,22 @@ import { vi } from "vitest"
 
 import type { Job } from "@/lib/api"
 
+export const LINK = "https://www.youtube.com/shorts/abc"
+
 export const job: Job = {
   id: "ab12cd34",
-  url: "https://www.youtube.com/shorts/abc",
+  url: LINK,
   status: "running",
   step: "narrate",
   error: null,
   created_at: "2026-12-29T12:00:00Z",
+  title: null,
+  batch: null,
+  slot: null,
+  folder: null,
 }
+
+export const weekJob: Job = { ...job, url: null, title: "Roteiro oito", batch: "b1", slot: 0 }
 
 export function renderWithQuery(ui: ReactElement) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } })

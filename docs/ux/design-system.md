@@ -181,13 +181,15 @@ As telas usam só a variação `default` de Button e Badge. Badge recebe a cor d
 | Nome | Arquivo | Conteúdo | Estados |
 |---|---|---|---|
 | VoiceScore | `frontend/src/components/voice-score.tsx` | Partitura da voz em 3D e legenda em texto | Com partitura, sem partitura; sem WebGL, resta a legenda |
+| WeekScripts | `frontend/src/components/week-scripts.tsx` | Roteiros da semana, com caixa de seleção, texto, contador, botão e ajuda | Normal, escolha completa, roteiro com pendência, enviando, arquivo ou pasta indisponível |
 | NewVideoForm | `frontend/src/components/new-video-form.tsx` | Rótulo, campo, botão, ajuda e aviso de voz ausente | Normal, enviando, erro, voz ausente (botão desativado) |
 | Studio | `frontend/src/components/studio.tsx` | Lista e painel; mostra o vídeo escolhido ou o primeiro da lista | Com seleção, sem vídeos |
 | JobList | `frontend/src/components/job-list.tsx` | Título, aviso de conexão e itens com link, data e selo | Vazia, com itens, sem conexão; item normal, com o cursor em cima, em foco e selecionado |
 | JobDetail | `frontend/src/components/job-detail.tsx` | Link do exemplo e conteúdo conforme a situação | Na fila, criando, falhou, pronto |
+| FolderStatus | `frontend/src/components/folder-status.tsx` | Nome e data do vídeo salvo na pasta | Salvo; falha, com o botão Salvar na pasta; ausente fora dos vídeos da semana |
 | Providers | `frontend/src/components/providers.tsx` | Consulta de dados, sem elemento visual | Não se aplica |
 
-O aviso em `--accent` se repete em `frontend/src/components/job-list.tsx` e `frontend/src/components/new-video-form.tsx`, sem componente próprio.
+O aviso em `--accent` se repete em `frontend/src/components/job-list.tsx`, `frontend/src/components/new-video-form.tsx` e `frontend/src/components/week-scripts.tsx`, sem componente próprio.
 
 ## Padrões de tela
 

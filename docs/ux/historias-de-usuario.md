@@ -2,7 +2,7 @@
 
 Perfis, funcionalidades e títulos seguem o [levantamento de requisitos](levantamento-de-requisitos.md). Os critérios de aceitação estão na [classificação de funcionalidades](classificacao-de-funcionalidades.md) e os códigos RF, nos [requisitos funcionais](requisitos-funcionais.md).
 
-Os benefícios descritos são uma leitura do produto (hipótese a validar). As histórias HU15, HU16 e HU17 são sugestões e ainda não existem no ClipScript (hipótese a validar). A HU18 está prevista e também não existe ainda.
+Os benefícios descritos são uma leitura do produto (hipótese a validar). As histórias HU15, HU16 e HU17 são sugestões e ainda não existem no ClipScript (hipótese a validar).
 
 ## 1. Funcionalidade: Preparação do ambiente e da voz
 
@@ -120,10 +120,24 @@ Como Criador de conteúdo, quero excluir um vídeo da lista, para manter só os 
 
 Como Criador de conteúdo, quero criar o perfil de voz pela página, para começar a usar o ClipScript sem o terminal.
 
-## 8. Funcionalidade: Entrega para publicação
+## 8. Funcionalidade: Vídeos da semana
 
-### HU18: Entregar o vídeo ao Muse
+### HU18: Salvar os vídeos na pasta do Google Drive
 **Perfil:** Criador de conteúdo  
-**Requisitos:** RF68, RF69, RF70, RF71, RF72, RF73
+**Requisitos:** RF68, RF69, RF70, RF71
 
-Como Criador de conteúdo, quero entregar o vídeo aprovado ao Muse com um clique, para publicá-lo nas minhas redes sem repetir o trabalho em cada uma.
+Como Criador de conteúdo, quero receber os vídeos da semana na minha pasta do Google Drive, para publicá-los sem baixar um por um.
+
+### HU19: Escolher e gerar os vídeos da semana
+**Perfil:** Criador de conteúdo  
+**Requisitos:** RF72, RF73, RF74, RF75, RF76
+
+Como Criador de conteúdo, quero escolher sete roteiros do meu arquivo e gerar todos com um clique, para preparar a semana de uma só vez.
+
+## 9. Funcionalidade: Acesso à API
+
+### HU20: Acessar a API com segurança
+**Perfil:** Operador da instalação  
+**Requisitos:** RF77
+
+Como Operador da instalação, quero que a API e o Swagger exijam login, para que só eu possa consultar e gerar vídeos por esse caminho.

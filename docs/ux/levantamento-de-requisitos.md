@@ -8,8 +8,9 @@ Produto: ClipScript. Base: código, `README.md` e `CLAUDE.md` do repositório. O
 Transformar uma fala em vídeo pronto para publicar exige roteiro, narração, legendas e edição. O ClipScript reúne essas etapas em um único processo. O tempo gasto hoje nessas tarefas é a principal dor dos usuários (hipótese a validar).
 
 ### De que forma?
-O produto funciona de três formas:
+O produto funciona de quatro formas:
 
+- **Roteiros da semana:** o usuário escolhe sete roteiros de um arquivo na sua pasta do Google Drive, e a voz clonada narra cada texto como foi escrito. Os vídeos voltam para a mesma pasta. Disponível na página.
 - **Link de um vídeo de exemplo:** a IA escreve um roteiro original sobre o mesmo tema e a voz clonada do usuário faz a narração. Disponível na página e na linha de comando.
 - **Áudio:** a fala gravada vira um vídeo vertical de 1080x1920, com fundo em movimento, ícones, títulos e legendas. Disponível na linha de comando.
 - **Vídeo:** a gravação recebe legendas e gráficos sobrepostos. Disponível na linha de comando.
@@ -36,7 +37,7 @@ Permitir que qualquer pessoa transforme um tema em vídeo curto com a própria v
 
 ### Perfil 1: Criador de conteúdo
 - **Contexto de atuação:** publica vídeos curtos em português e usa a página local do ClipScript.
-- **Objetivos e tarefas:** colar o link de um exemplo, acompanhar as etapas, assistir ao resultado, ler o roteiro e baixar o vídeo.
+- **Objetivos e tarefas:** escolher os roteiros da semana, colar o link de um exemplo, acompanhar as etapas, assistir ao resultado, ler o roteiro e baixar o vídeo.
 - **Dores e expectativas:** editar consome tempo; espera um vídeo original, com a sua voz e com o custo informado antes (hipótese a validar).
 - **Conhecimento técnico e frequência de uso:** usa redes sociais e aplicações web com facilidade, sem hábito de usar terminal; produz vídeos toda semana (hipótese a validar).
 
@@ -50,7 +51,7 @@ Permitir que qualquer pessoa transforme um tema em vídeo curto com a própria v
 
 | Perfil | Objetivo principal | Necessidades |
 |---|---|---|
-| Criador de conteúdo | Obter um vídeo pronto para publicar a partir de um link | Poucos passos, andamento visível, motivo claro em caso de falha, custo conhecido |
+| Criador de conteúdo | Obter vídeos prontos para publicar a partir dos seus roteiros ou de um link | Poucos passos, andamento visível, motivo claro em caso de falha, custo conhecido |
 | Operador da instalação | Manter o ClipScript funcionando e adaptado | Instalação documentada, voz protegida, linha de comando completa, visual ajustável |
 
 ## 5. Modelo conceitual
@@ -66,10 +67,13 @@ flowchart LR
     processo[Processo de geração]
     ia{{IA da OpenAI}}
     plataformas{{YouTube, Instagram e TikTok}}
+    pasta[(Pasta do Google Drive)]
     video[/Vídeo MP4/]
     roteiro[/Roteiro/]
 
+    criador -->|escolhe sete roteiros| pagina
     criador -->|cola o link| pagina
+    pasta -->|fornece os roteiros da semana| pagina
     criador -->|acompanha e baixa| pagina
     operador -->|configura e executa| cli
     cli -->|cria| voz
@@ -82,6 +86,7 @@ flowchart LR
     processo -->|narra com| voz
     processo -->|escreve| roteiro
     processo -->|gera| video
+    video -->|é copiado, se for da semana| pasta
     pagina -->|mostra| video
     pagina -->|mostra| roteiro
 ```
@@ -97,7 +102,8 @@ flowchart LR
 | 5. Geração pela linha de comando | HU11, HU12, HU13 | Operador da instalação |
 | 6. Ajuste visual dos vídeos | HU14 | Operador da instalação |
 | 7. Evolução da página | HU15, HU16, HU17 | Criador de conteúdo |
-| 8. Entrega para publicação | HU18 | Criador de conteúdo |
+| 8. Vídeos da semana | HU18, HU19 | Criador de conteúdo |
+| 9. Acesso à API | HU20 | Operador da instalação |
 
 Títulos das histórias, usados em todos os documentos. A situação resume a história; as lacunas estão, por requisito, em [requisitos funcionais](requisitos-funcionais.md).
 
@@ -120,26 +126,30 @@ Títulos das histórias, usados em todos os documentos. A situação resume a hi
 | HU15 | Revisar o roteiro antes da narração | Sugestão (hipótese a validar) |
 | HU16 | Excluir um vídeo da lista | Sugestão (hipótese a validar) |
 | HU17 | Criar o perfil de voz pela página | Sugestão (hipótese a validar) |
-| HU18 | Entregar o vídeo ao Muse | Previsto, conforme o desenho em revisão pelo dono (RF68 a RF73) |
+| HU18 | Salvar os vídeos na pasta do Google Drive | Implementado |
+| HU19 | Escolher e gerar os vídeos da semana | Implementado |
+| HU20 | Acessar a API com segurança | Implementado |
 
 ## 7. Requisitos não funcionais e restrições
 
-- **Execução local:** a página e a API ficam acessíveis só no próprio computador, sem login (`docker-compose.yml`).
+- **Execução local:** a página e a API ficam acessíveis só no próprio computador (`docker-compose.yml`). A página abre sem login; a API e o Swagger exigem JWT (`backend/app/api/auth.py`).
 - **Um vídeo por vez:** os demais pedidos aguardam na fila (`backend/app/services/job_queue.py`).
+- **Pasta do Google Drive:** a WSL monta a pasta do Windows, e o Google Drive precisa estar aberto. Só os arquivos `SEMANANEW0.mp4` a `SEMANANEW6.mp4` são gravados ou removidos nela.
+- **Roteiros da semana:** até 300 palavras cada, narrados sem reescrita pela IA.
 - **Privacidade:** a transcrição e a clonagem ocorrem na máquina do usuário. O texto transcrito vai para a OpenAI e, em entradas de vídeo, também algumas imagens do resultado.
 - **Voz:** o perfil é dado biométrico, fica fora do Git e só deve ser criado com o consentimento da própria pessoa.
 - **Links:** apenas `https` do YouTube, Instagram e TikTok, vídeos públicos, de até 10 minutos e 200 MB (`backend/app/agent/tools/download.py`).
 - **Direitos:** do exemplo só o tema é aproveitado. Imagem e som não entram no resultado.
-- **Custo:** cada geração usa créditos da conta da OpenAI do usuário a partir da escrita do roteiro ou das cenas. Tentar de novo começa outra geração, com novo uso de créditos.
+- **Custo:** cada geração usa créditos da conta da OpenAI do usuário a partir da escrita do roteiro ou das cenas. Os vídeos da semana usam créditos só nas cenas. Tentar de novo começa outra geração, com novo uso de créditos.
 - **Interface:** página responsiva, em português do Brasil, só com tema claro.
 - **Transcrição:** a página usa o modelo `small`, fixado em `docker-compose.yml`; a linha de comando usa `medium` ou o valor do `.env`.
 - **Ambiente:** Docker no Linux ou na WSL; a imagem ocupa cerca de 5 GB.
-- **Interrupção:** ao reiniciar o servidor, vídeos na fila ou em andamento passam a "Falhou".
+- **Interrupção:** ao reiniciar o servidor, o vídeo em criação passa a "Falhou", e os que estavam na fila continuam.
 
 ## 8. Fora do escopo
 
-- Login, chaves ou publicação direta em redes sociais. O Muse, agente da Meta, escolhe o horário e publica; o ClipScript entrega o vídeo e o texto (HU18).
-- Contas de usuário, login e uso compartilhado pela internet.
+- Publicação em redes sociais. O ClipScript entrega os vídeos na pasta do Google Drive (HU18).
+- Contas de usuário, login na página e uso compartilhado pela internet.
 - Edição manual do vídeo na página.
 - Vídeos privados, transmissões ao vivo e listas de reprodução.
 - Clonagem da voz de outras pessoas.

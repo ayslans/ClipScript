@@ -4,7 +4,7 @@ import { expect, test } from "vitest"
 
 import { NewVideoForm } from "@/components/new-video-form"
 import { useSelection } from "@/stores/selection"
-import { job, mockApi, renderWithQuery } from "./helpers"
+import { job, LINK, mockApi, renderWithQuery } from "./helpers"
 
 const voice = (ready: boolean) => ({ body: { ready, notes: [] } })
 const field = () => screen.findByLabelText("Link do vídeo de exemplo")
@@ -26,7 +26,7 @@ test.each(["", "abc", "http://youtu.be/a", "https://youtube.com.evil.com/a", "ht
 test("envia uma vez e seleciona o vídeo criado", async () => {
   const api = mockApi((method) => (method === "POST" ? { status: 202, body: job } : voice(true)))
   renderWithQuery(<NewVideoForm />)
-  await userEvent.type(await field(), job.url)
+  await userEvent.type(await field(), LINK)
   await userEvent.dblClick(button())
   await waitFor(() => expect(useSelection.getState().jobId).toBe(job.id))
   const posts = api.mock.calls.filter(([, init]) => init?.method === "POST")
@@ -37,7 +37,7 @@ test("envia uma vez e seleciona o vídeo criado", async () => {
 test("mostra o motivo quando a API recusa", async () => {
   mockApi((method) => (method === "POST" ? { status: 409, body: { detail: "Defina a chave." } } : voice(true)))
   renderWithQuery(<NewVideoForm />)
-  await userEvent.type(await field(), job.url)
+  await userEvent.type(await field(), LINK)
   await userEvent.click(button())
   expect(await screen.findByText("Defina a chave.")).toBeVisible()
 })

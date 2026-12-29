@@ -1,0 +1,105 @@
+"""Separa o arquivo semanal em roteiros e prepara o texto exato que a voz vai falar."""
+
+from __future__ import annotations
+
+import hashlib
+import re
+import unicodedata
+from decimal import Decimal
+
+from num2words import num2words
+from pydantic import BaseModel
+
+MAX_WORDS = 300
+
+HEADING = re.compile(r"(\d+)\)\s+(.+)")
+NOT_SPOKEN = re.compile(r"\s*[🔗📊💡]|.*https?://")
+BULLET = re.compile(r"\s*(?:[-•]|\d+[.)])\s+")
+LABEL = re.compile(r"\s*(?:gancho|desenvolvimento|cta)\s*(?:\([^)]*\))?\s*:\s*", re.IGNORECASE)
+# Aspas simples dentro da palavra ("d'água") ficam.
+QUOTES = re.compile(r"[“”\"«»`*#]|(?<!\w)['‘’]|['‘’](?!\w)")
+NUMBER = re.compile(r"(?<![\w/:.,$-])(?<!\$\s)(R\$\s*)?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?(\s?%)?(?![\w/:-]|[.,]\d)")
+MASCULINE = re.compile(r"\b(?:um|dois|\w+entos)\b")
+# shortcut: terminações e palavras comuns, sem dicionário; amplie se a voz errar o gênero de outra palavra.
+FEMININE_NEXT = re.compile(
+    r"\s+(?!(?:dias?|\w*emas?|\w*ilhões)\b)"
+    r"(?:\w*(?:as?|ões|ades?|vez|vezes|agens?|gens)"
+    r"|mulher(?:es)?|mãos?|(?:noite|parte|fase|frase|rede|chave|base|classe|crise|análise)s?)\b",
+    re.IGNORECASE,
+)
+SCALE_NEXT = re.compile(r"\s+(?:mil|\w*ilh(?:ão|ões))\b", re.IGNORECASE)
+UNREAD = re.compile(r"(?:\S*\$\s*)?\S*\d\S*|\S*[$%]\S*")
+
+
+class WeekScript(BaseModel):
+    key: str
+    title: str
+    text: str
+    problem: str | None = None
+
+
+def _spell(match: re.Match[str]) -> str:
+    currency, whole, cents, percent = match.groups()
+    value = Decimal(whole.replace(".", "") + (f".{cents}" if cents else ""))
+    if currency:
+        # "R$ 2 milhões" viraria "dois reais milhões".
+        if SCALE_NEXT.match(match.string, match.end()):
+            return match[0]
+        return num2words(value, lang="pt_BR", to="currency")
+    words = num2words(value, lang="pt_BR")
+    if percent:
+        return f"{words} por cento"
+    # Sem saber o gênero, "2 tarefas" viraria "dois tarefas"; anos não concordam com a palavra seguinte.
+    is_year = "." not in whole and 1900 <= value < 2100
+    ambiguous = MASCULINE.search(words) and FEMININE_NEXT.match(match.string, match.end())
+    return match[0] if ambiguous and not is_year else words
+
+
+def speech_text(block: str) -> str:
+    lines = block.splitlines()
+    start = next((index for index, line in enumerate(lines) if line.lstrip().startswith("🎬")), None)
+    if start is not None:
+        lines = [lines[start].partition(":")[2], *lines[start + 1 :]]
+
+    spoken = []
+    for line in lines:
+        if NOT_SPOKEN.match(line):
+            continue
+        line = QUOTES.sub("", BULLET.sub("", line, count=1))
+        line = re.sub(r"\[[^\]]*\]", " ", LABEL.sub("", line, count=1))
+        line = "".join(char for char in line if unicodedata.category(char) != "So" and char not in "\ufe0f\u200d")
+        line = " ".join(re.sub(r"\s+[—–]\s+", ", ", line).split())
+        if re.search(r"\w", line):
+            spoken.append(line if line[-1] in ".!?…:;," else f"{line}.")
+    return NUMBER.sub(_spell, " ".join(spoken))
+
+
+def _problem(text: str) -> str | None:
+    if not text:
+        return "Este roteiro não tem fala."
+    if len(text.split()) > MAX_WORDS:
+        return f"Este roteiro passa de {MAX_WORDS} palavras."
+    unread = UNREAD.search(text)
+    return f"Escreva por extenso: {unread[0].strip('.,;:!?()')}" if unread else None
+
+
+def read_scripts(content: str) -> list[WeekScript]:
+    """Cada roteiro começa em "N) Título", em sequência, e termina no próximo ou em uma linha "---"."""
+    blocks: list[tuple[str, list[str]]] = []
+    is_open = False
+    for line in content.lstrip("\ufeff").splitlines():
+        heading = HEADING.fullmatch(line.strip())
+        if heading and int(heading[1]) == len(blocks) + 1:
+            blocks.append((heading[2].strip(), []))
+            is_open = True
+        elif re.fullmatch(r"-{3,}", line.strip()):
+            is_open = False
+        elif is_open:
+            blocks[-1][1].append(line)
+
+    scripts = []
+    for number, (title, lines) in enumerate(blocks):
+        text = speech_text("\n".join(lines))
+        key = hashlib.sha256(f"{number}\n{title}\n{text}".encode()).hexdigest()[:12]
+        scripts.append(WeekScript(key=key, title=title, text=text, problem=_problem(text)))
+    return scripts
