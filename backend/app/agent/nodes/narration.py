@@ -62,12 +62,39 @@ def split_sentences(text: str) -> list[str]:
     return sentences
 
 
+def _match_words(script: list[str], heard: list[str]) -> difflib.SequenceMatcher:
+    expected, actual = ([re.sub(r"\W", "", word).casefold() for word in words] for words in (script, heard))
+    return difflib.SequenceMatcher(None, expected, actual, autojunk=False)
+
+
 def text_similarity(script: list[str], heard: list[str]) -> float:
     """De 0 a 1; trecho pulado ou repetido, com mais de duas palavras, vale 0."""
-    expected, actual = ([re.sub(r"\W", "", word).casefold() for word in words] for words in (script, heard))
-    matcher = difflib.SequenceMatcher(None, expected, actual, autojunk=False)
+    matcher = _match_words(script, heard)
     longest_gap = max((abs((i2 - i1) - (j2 - j1)) for _, i1, i2, j1, j2 in matcher.get_opcodes()), default=0)
     return matcher.ratio() if longest_gap <= 2 else 0.0
+
+
+def spell_as_script(script: list[str], heard: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Palavras do roteiro com os tempos da fala: a legenda nunca mostra o que o Whisper entendeu."""
+    spelled: list[dict[str, Any]] = []
+    unheard: list[str] = []  # antes da primeira palavra ouvida
+    for _, i1, i2, j1, j2 in _match_words(script, [word["word"] for word in heard]).get_opcodes():
+        texts, words = script[i1:i2], heard[j1:j2]
+        if len(texts) == len(words):
+            spelled += [{**word, "word": text} for word, text in zip(words, texts)]
+        elif not texts:
+            continue
+        elif words:  # o trecho inteiro divide o tempo da fala por igual
+            start, step = words[0]["start"], (words[-1]["end"] - words[0]["start"]) / len(texts)
+            spelled += [
+                {"word": text, "start": start + step * index, "end": start + step * (index + 1)}
+                for index, text in enumerate(texts)
+            ]
+        elif spelled:  # palavra não ouvida aparece junto da anterior
+            spelled[-1] = {**spelled[-1], "word": " ".join([spelled[-1]["word"], *texts])}
+        else:
+            unheard = texts
+    return [{**spelled[0], "word": " ".join([*unheard, spelled[0]["word"]])}, *spelled[1:]]
 
 
 def _narrate_sentence(state: PipelineState, sentence: str, folder: Path) -> tuple[str, list[dict[str, Any]]]:
@@ -94,10 +121,7 @@ def _narrate_sentence(state: PipelineState, sentence: str, folder: Path) -> tupl
     # Nomes próprios que o Whisper não sabe grafar nunca chegam a GOOD_TAKE.
     if similarity < ACCEPTABLE_TAKE:
         raise UserError(f"A narração falhou após {NARRATION_TAKES} tentativas nesta frase: {sentence}")
-    # A legenda usa a grafia do roteiro quando cada palavra tem par na fala.
-    if len(words) == len(script):
-        words = [{**word, "word": spelling} for word, spelling in zip(words, script)]
-    return wav, words
+    return wav, spell_as_script(script, words)
 
 
 def narrate_node(state: PipelineState) -> dict[str, Any]:

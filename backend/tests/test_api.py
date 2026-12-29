@@ -16,6 +16,26 @@ def test_voice(client, root):
     assert client.post("/api/jobs", json={"url": URL}).status_code == 409
 
 
+@pytest.mark.parametrize("name", ["MOTOR_KEY", "PEXELS_API_KEY"])
+@pytest.mark.parametrize("value", [None, "", " "])
+def test_motor_keys_are_required(client, root, monkeypatch, name, value):
+    monkeypatch.delenv(name) if value is None else monkeypatch.setenv(name, value)
+    response = client.post("/api/jobs", json={"url": URL})
+    assert (response.status_code, response.json()["detail"]) == (
+        409,
+        "Defina PEXELS_API_KEY e MOTOR_KEY em backend/.env.motor.",
+    )
+    assert not (root / "jobs").exists()
+
+
+def test_short_motor_key_is_refused(client, root, monkeypatch):
+    monkeypatch.setenv("MOTOR_KEY", "x" * 31)
+    response = client.post("/api/jobs", json={"url": URL})
+    detail = response.json()["detail"]
+    assert response.status_code == 409 and "32 caracteres" in detail and "backend/.env.motor" in detail
+    assert "xxx" not in detail and not (root / "jobs").exists()
+
+
 def test_job_lifecycle(client, monkeypatch):
     fake_run(monkeypatch, lambda job_dir, on_step: on_step("render"))
     response = client.post("/api/jobs", json={"url": URL})

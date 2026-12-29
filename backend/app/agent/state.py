@@ -18,6 +18,7 @@ class PipelineState(TypedDict):
     transcript_path: str
     script_path: str
     storyboard_path: str
+    footage_terms: list[str]
     attempt: int
     max_attempts: int
     validation_passed: bool

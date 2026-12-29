@@ -5,6 +5,7 @@ from typing import Literal
 from langgraph.graph import END, START, StateGraph
 
 from app.agent.nodes.audio import ingest_node, preprocess_audio_node, transcribe_node
+from app.agent.nodes.footage import choose_terms_node, footage_node
 from app.agent.nodes.narration import narrate_node, write_script_node
 from app.agent.nodes.overlay import generate_code_node, storyboard_node, validate_node
 from app.agent.nodes.rendering import fail_node, plan_scenes_node, render_node
@@ -37,6 +38,8 @@ def build_video_agent_graph():
     workflow.add_node("transcribe", transcribe_node)
     workflow.add_node("write_script", write_script_node)
     workflow.add_node("narrate", narrate_node)
+    workflow.add_node("choose_terms", choose_terms_node)
+    workflow.add_node("footage", footage_node)
     workflow.add_node("plan_scenes", plan_scenes_node)
     workflow.add_node("storyboard", storyboard_node)
     workflow.add_node("generate_code", generate_code_node)
@@ -49,7 +52,9 @@ def build_video_agent_graph():
     workflow.add_edge("preprocess_audio", "transcribe")
     workflow.add_conditional_edges("transcribe", route_after_transcribe)
     workflow.add_edge("write_script", "narrate")
-    workflow.add_edge("narrate", "plan_scenes")
+    workflow.add_edge("narrate", "choose_terms")
+    workflow.add_edge("choose_terms", "footage")
+    workflow.add_edge("footage", END)
     workflow.add_edge("plan_scenes", "render")
     workflow.add_edge("storyboard", "generate_code")
     workflow.add_edge("generate_code", "validate")

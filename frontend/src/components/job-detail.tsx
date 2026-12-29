@@ -15,8 +15,8 @@ const LINK_STEPS = [
   ["transcribe", "Ouvindo o exemplo"],
   ["write_script", "Escrevendo o roteiro"],
   ["narrate", "Narrando com a sua voz"],
-  ["plan_scenes", "Escolhendo as cenas"],
-  ["render", "Montando o vídeo"],
+  ["choose_terms", "Escolhendo as cenas"],
+  ["footage", "Buscando e montando as cenas"],
 ]
 // O roteiro da semana já vem pronto: começa na narração.
 const WEEK_STEPS = LINK_STEPS.slice(5)

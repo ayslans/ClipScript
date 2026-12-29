@@ -18,10 +18,20 @@ CLIP_SECONDS = 5
 POLL_SECONDS = 3
 MOTOR_TIMEOUT = 1800
 MAX_POLL_FAILURES = 5
+MIN_KEY_LENGTH = 32  # a rota que entrega a narração recusa chaves menores
 
 PROCESSING, COMPLETE, FAILED = 4, 1, -1
 # Sem conexão, HTTP inesperado, resposta que não é JSON ou sem os campos do contrato.
 BAD_RESPONSE = (httpx.HTTPError, ValueError, KeyError, TypeError)
+
+
+def missing_motor_keys() -> str | None:
+    key, pexels = (os.getenv(name, "").strip() for name in ("MOTOR_KEY", "PEXELS_API_KEY"))
+    if not key or not pexels:
+        return "Defina PEXELS_API_KEY e MOTOR_KEY em backend/.env.motor."
+    if len(key) < MIN_KEY_LENGTH:
+        return f"A MOTOR_KEY em backend/.env.motor precisa ter {MIN_KEY_LENGTH} caracteres ou mais."
+    return None
 
 
 def motor_client() -> httpx.Client:

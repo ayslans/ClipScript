@@ -47,6 +47,7 @@ def run_job(
         "transcript_path": "",
         "script_path": script_path,
         "storyboard_path": "",
+        "footage_terms": [],
         "attempt": 0,
         "max_attempts": 3,
         "validation_passed": False,

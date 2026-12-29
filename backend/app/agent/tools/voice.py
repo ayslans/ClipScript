@@ -1,10 +1,12 @@
 from __future__ import annotations
 
+import gc
 import wave
 from functools import lru_cache
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from app.agent.tools import whisper
 from app.agent.tools.ffmpeg import (
     extract_clean_audio_impl,
     inspect_media_impl,
@@ -31,6 +33,13 @@ def _load_model() -> TTSModel:
 
     torch.set_num_threads(4)
     return TTSModel.load_model(language=TTS_LANGUAGE)
+
+
+def release_models() -> None:
+    """Devolve a memória dos modelos de voz e de transcrição; a próxima narração os carrega de novo."""
+    _load_model.cache_clear()
+    whisper._load_model.cache_clear()
+    gc.collect()
 
 
 def has_voice(voice_dir: Path) -> bool:

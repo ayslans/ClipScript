@@ -6,6 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from helpers import fake_footage
 
 from app import cli
 from app.agent import graph, llm, runner, schemas
@@ -278,6 +279,27 @@ def test_narrate_accepts_name_whisper_cannot_spell(monkeypatch, tmp_path):
     assert spoken == [FIRST] + [SECOND] * 5
 
 
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        (FIRST, "Depois, publique mensagem."),  # palavra que o Whisper não ouviu
+        (FIRST, "publique a mensagem."),
+        (FIRST, "Depois, publique uma a mensagem."),
+        (FIRST.replace("aplicativo", "apli cativo"), SECOND),
+        (FIRST.replace("o aplicativo", "aplicativo todo dia"), SECOND),
+    ],
+)
+def test_captions_always_use_the_script(monkeypatch, tmp_path, first, second):
+    fake_narrator(monkeypatch)
+    fake_transcriber(monkeypatch, first, *[second] * 5)
+    result = narration.narrate_node(narrate_state(tmp_path))
+    transcript = json.loads(Path(result["transcript_path"]).read_text(encoding="utf-8"))
+    words = [word for segment in transcript["segments"] for word in segment["words"]]
+    assert " ".join(word["word"] for word in words) == SCRIPT
+    assert all(word["start"] < word["end"] for word in words)
+    assert [word["start"] for word in words] == sorted(word["start"] for word in words)
+
+
 def test_narrate_gives_up_on_unintelligible_sentence(monkeypatch, tmp_path):
     fake_narrator(monkeypatch)
     fake_transcriber(monkeypatch, *["um"] * 5)
@@ -304,6 +326,8 @@ def fake_llm(monkeypatch):
             calls.append(self.schema)
             if self.schema is schemas.NarrationScript:
                 return schemas.NarrationScript(theme="voz", text=SCRIPT)
+            if self.schema is schemas.FootagePlan:
+                return schemas.FootagePlan(terms=[{"index": 0, "term": "desk"}])
             return schemas.ScenePlan(scenes=[{"start": 0, "title": "Sua voz", "icon": "microphone"}])
 
     monkeypatch.setattr(llm, "ChatOpenAI", lambda **_: FakeLLM())
@@ -334,6 +358,17 @@ def test_example_language_is_detected(monkeypatch, tmp_path, voice_dir, language
     assert languages == [language]
 
 
+def test_missing_motor_key_fails_early(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("OPENAI_API_KEY", "teste")
+    monkeypatch.delenv("PEXELS_API_KEY", raising=False)
+    monkeypatch.setattr(cli, "has_voice", lambda voice_dir: True)
+    (tmp_path / "exemplo.mp4").touch()
+    with pytest.raises(SystemExit):
+        cli.main([str(tmp_path / "exemplo.mp4"), "--narrar"], root=tmp_path)
+    assert "backend/.env.motor" in capsys.readouterr().err
+    assert not (tmp_path / "jobs").exists()
+
+
 def test_missing_voice_fails_early(monkeypatch, tmp_path, capsys):
     monkeypatch.setenv("OPENAI_API_KEY", "teste")
     (tmp_path / "exemplo.mp4").touch()
@@ -362,6 +397,7 @@ def test_graph_from_example_to_video(monkeypatch, tmp_path):
         return shutil.copy2(example, Path(output_dir) / "input.mp4")
 
     monkeypatch.setattr(runner, "download_audio_impl", download)
+    received = fake_footage(monkeypatch, 4.5)
     steps = []
     runner.run_job(tmp_path, "ab12cd34", "https://youtu.be/a", profile, steps.append)
 
@@ -372,14 +408,15 @@ def test_graph_from_example_to_video(monkeypatch, tmp_path):
         "transcribe",
         "write_script",
         "narrate",
-        "plan_scenes",
-        "render",
+        "choose_terms",
+        "footage",
     ]
+    assert received == [("ab12cd34", SCRIPT, ["desk"])]
     job = next((tmp_path / "jobs").iterdir())
     info = inspect_media_impl(str(job / "output" / "output_final.mp4"), str(tmp_path))
     assert (info["width"], info["height"], info["has_audio"]) == (1080, 1920, True)
     assert info["duration"] == pytest.approx(4.5, abs=0.2)
-    assert calls == [schemas.NarrationScript, schemas.ScenePlan]
+    assert calls == [schemas.NarrationScript, schemas.FootagePlan]
     assert not (job / "scenes").exists()
 
 
@@ -400,12 +437,27 @@ def test_graph_from_script_to_video(monkeypatch, tmp_path):
     script = tmp_path / "jobs" / "ab12cd34" / "intermediate" / "roteiro.txt"
     script.parent.mkdir(parents=True)
     script.write_text(SCRIPT, encoding="utf-8")
+    received = fake_footage(monkeypatch, 4.5)
     steps = []
     output = runner.run_job(tmp_path, "ab12cd34", str(script), profile, steps.append)
 
-    assert steps == ["narrate", "plan_scenes", "render"]
+    assert steps == ["narrate", "choose_terms", "footage"]
+    assert received == [("ab12cd34", SCRIPT, ["desk"])]
     assert inspect_media_impl(output, str(tmp_path))["has_audio"]
     assert json.loads((script.parent / "narracao.json").read_text(encoding="utf-8"))["text"] == SCRIPT
+    assert calls == [schemas.FootagePlan]
+
+
+@needs_ffmpeg
+def test_graph_without_voice_keeps_the_drawn_scenes(monkeypatch, tmp_path):
+    monkeypatch.setenv("OPENAI_API_KEY", "teste")
+    write_wav(tmp_path / "fala.wav", voice(130.81, 2))
+    calls = fake_llm(monkeypatch)
+    fake_transcriber(monkeypatch, "minha fala")
+    steps = []
+    output = runner.run_job(tmp_path, "ab12cd34", str(tmp_path / "fala.wav"), None, steps.append)
+    assert steps == ["ingest", "preprocess_audio", "transcribe", "plan_scenes", "render"]
+    assert inspect_media_impl(output, str(tmp_path))["has_audio"]
     assert calls == [schemas.ScenePlan]
 
 

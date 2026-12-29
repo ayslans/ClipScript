@@ -1,7 +1,10 @@
+import subprocess
 import time
+from pathlib import Path
 
 import jwt
 
+from app.agent.nodes import footage
 from app.services import job_queue
 
 URL = "https://youtu.be/abc"
@@ -32,8 +35,25 @@ def fake_run(monkeypatch, body=lambda job_dir, on_step: None):
     return calls
 
 
-def wait_for(client, job_id, *statuses):
-    deadline = time.monotonic() + 5
+def fake_footage(monkeypatch, seconds, on_call=lambda: None):
+    """O motor grava cenas pretas com um tom; devolve os pedidos recebidos."""
+    calls = []
+
+    def create(job_id, script, terms, output_mp4, allowed_root="."):
+        calls.append((job_id, script, terms))
+        on_call()
+        Path(output_mp4).parent.mkdir(parents=True, exist_ok=True)
+        sources = ["-f", "lavfi", "-i", f"color=black:s=1080x1920:r=30:d={seconds}"]
+        sources += ["-f", "lavfi", "-i", f"sine=440:d={seconds}:r=48000"]
+        subprocess.run(["ffmpeg", "-v", "error", "-y", *sources, "-c:a", "aac", output_mp4], check=True)
+        return output_mp4
+
+    monkeypatch.setattr(footage, "create_footage_video_impl", create)
+    return calls
+
+
+def wait_for(client, job_id, *statuses, seconds=5):
+    deadline = time.monotonic() + seconds
     while time.monotonic() < deadline:
         job = client.get(f"/api/jobs/{job_id}").json()
         if job["status"] in statuses:
