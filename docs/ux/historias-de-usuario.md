@@ -1,0 +1,129 @@
+# Histórias de usuário
+
+Perfis, funcionalidades e títulos seguem o [levantamento de requisitos](levantamento-de-requisitos.md). Os critérios de aceitação estão na [classificação de funcionalidades](classificacao-de-funcionalidades.md) e os códigos RF, nos [requisitos funcionais](requisitos-funcionais.md).
+
+Os benefícios descritos são uma leitura do produto (hipótese a validar). As histórias HU15, HU16 e HU17 são sugestões e ainda não existem no ClipScript (hipótese a validar). A HU18 está prevista e também não existe ainda.
+
+## 1. Funcionalidade: Preparação do ambiente e da voz
+
+### HU01: Instalar e configurar o ClipScript
+**Perfil:** Operador da instalação  
+**Requisitos:** RF01, RF02, RF03, RF04, RF05, RF06
+
+Como Operador da instalação, quero instalar o ClipScript e informar as chaves de acesso, para deixar a página e a linha de comando prontas para gerar vídeos.
+
+### HU02: Criar o perfil de voz
+**Perfil:** Operador da instalação  
+**Requisitos:** RF07, RF08, RF09, RF10, RF11, RF12
+
+Como Operador da instalação, quero criar o perfil de voz com uma gravação curta, para ter os vídeos narrados com essa voz.
+
+### HU03: Ver a partitura da voz
+**Perfil:** Criador de conteúdo  
+**Requisitos:** RF13, RF14, RF15
+
+Como Criador de conteúdo, quero ver a partitura da minha voz na página, para confirmar que o perfil está pronto e conhecer o tom da minha fala.
+
+## 2. Funcionalidade: Criação de vídeo a partir de link
+
+### HU04: Criar um vídeo a partir de um link
+**Perfil:** Criador de conteúdo  
+**Requisitos:** RF04, RF15, RF16, RF17, RF18, RF19, RF20
+
+Como Criador de conteúdo, quero colar o link de um vídeo de exemplo, para pedir um vídeo novo sobre o mesmo tema.
+
+### HU05: Receber um roteiro original narrado com a própria voz
+**Perfil:** Criador de conteúdo  
+**Requisitos:** RF21, RF22, RF23, RF24, RF25, RF26, RF27, RF28, RF29
+
+Como Criador de conteúdo, quero receber um roteiro original narrado com a minha voz, para publicar um conteúdo próprio sobre o tema escolhido.
+
+## 3. Funcionalidade: Acompanhamento dos vídeos
+
+### HU06: Acompanhar as etapas do vídeo
+**Perfil:** Criador de conteúdo  
+**Requisitos:** RF30, RF31, RF32, RF33, RF36
+
+Como Criador de conteúdo, quero acompanhar as etapas da criação, para saber em que ponto está o meu vídeo.
+
+### HU07: Consultar a lista de vídeos
+**Perfil:** Criador de conteúdo  
+**Requisitos:** RF32, RF34, RF35, RF36, RF37
+
+Como Criador de conteúdo, quero consultar a lista dos meus vídeos, para encontrar cada um e conhecer a sua situação.
+
+### HU08: Tentar de novo um vídeo que falhou
+**Perfil:** Criador de conteúdo  
+**Requisitos:** RF05, RF19, RF20, RF38, RF39, RF40, RF41
+
+Como Criador de conteúdo, quero entender a falha e tentar de novo, para obter o vídeo sem colar o link outra vez.
+
+## 4. Funcionalidade: Resultado do vídeo
+
+### HU09: Assistir ao vídeo e ler o roteiro
+**Perfil:** Criador de conteúdo  
+**Requisitos:** RF42, RF43, RF44
+
+Como Criador de conteúdo, quero assistir ao vídeo e ler o roteiro na página, para avaliar o resultado antes de publicar.
+
+### HU10: Baixar o vídeo
+**Perfil:** Criador de conteúdo  
+**Requisitos:** RF44, RF45
+
+Como Criador de conteúdo, quero baixar o vídeo pronto, para publicá-lo nas minhas redes.
+
+## 5. Funcionalidade: Geração pela linha de comando
+
+### HU11: Gerar um vídeo a partir de um áudio
+**Perfil:** Operador da instalação  
+**Requisitos:** RF04, RF11, RF12, RF25, RF26, RF27, RF28, RF29, RF46, RF47, RF48, RF49
+
+Como Operador da instalação, quero gerar um vídeo a partir de uma fala gravada, para transformar o áudio em conteúdo visual sem editar.
+
+### HU12: Adicionar legendas e gráficos a um vídeo gravado
+**Perfil:** Operador da instalação  
+**Requisitos:** RF04, RF11, RF12, RF26, RF48, RF49, RF50, RF51, RF52
+
+Como Operador da instalação, quero adicionar legendas e gráficos a uma gravação, para destacar as ideias e manter a imagem original.
+
+### HU13: Narrar um exemplo pela linha de comando
+**Perfil:** Operador da instalação  
+**Requisitos:** RF04, RF11, RF17, RF18, RF21, RF22, RF23, RF24, RF25, RF26, RF48, RF49, RF53, RF54
+
+Como Operador da instalação, quero narrar um exemplo com a opção `--narrar`, para gerar o vídeo com a voz clonada sem abrir a página.
+
+## 6. Funcionalidade: Ajuste visual dos vídeos
+
+### HU14: Ajustar o visual dos vídeos
+**Perfil:** Operador da instalação  
+**Requisitos:** RF55, RF56, RF57, RF58, RF59
+
+Como Operador da instalação, quero ajustar cores, textos, gráficos e som, para deixar os vídeos com a identidade desejada.
+
+## 7. Funcionalidade: Evolução da página
+
+### HU15: Revisar o roteiro antes da narração
+**Perfil:** Criador de conteúdo  
+**Requisitos:** RF60, RF61, RF62
+
+Como Criador de conteúdo, quero revisar o roteiro antes da narração, para ajustar o texto ao meu jeito de falar.
+
+### HU16: Excluir um vídeo da lista
+**Perfil:** Criador de conteúdo  
+**Requisitos:** RF63, RF64
+
+Como Criador de conteúdo, quero excluir um vídeo da lista, para manter só os vídeos que me interessam.
+
+### HU17: Criar o perfil de voz pela página
+**Perfil:** Criador de conteúdo  
+**Requisitos:** RF65, RF66, RF67
+
+Como Criador de conteúdo, quero criar o perfil de voz pela página, para começar a usar o ClipScript sem o terminal.
+
+## 8. Funcionalidade: Entrega para publicação
+
+### HU18: Entregar o vídeo ao Muse
+**Perfil:** Criador de conteúdo  
+**Requisitos:** RF68, RF69, RF70, RF71, RF72, RF73
+
+Como Criador de conteúdo, quero entregar o vídeo aprovado ao Muse com um clique, para publicá-lo nas minhas redes sem repetir o trabalho em cada uma.

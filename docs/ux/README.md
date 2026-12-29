@@ -1,0 +1,52 @@
+# Documentação de UX: ClipScript
+**Versão:** 1.0.0 · **Data:** 2026-12-29
+**Design system:** [artefato no Claude](https://claude.ai/artifact/8mjYzyt2P3wCi8CJHdpMrF), privado do dono; o conteúdo completo está em [design-system.md](design-system.md)
+
+| Documento | Conteúdo |
+|---|---|
+| [Levantamento de requisitos](levantamento-de-requisitos.md) | Problema, visão, perfis, modelo conceitual e funcionalidades |
+| [Protopersonas](protopersonas.md) | Uma por perfil, com o questionário completo |
+| [Histórias de usuário](historias-de-usuario.md) | HU01 a HU18, por funcionalidade |
+| [Classificação de funcionalidades](classificacao-de-funcionalidades.md) | Critérios de aceitação de cada história, com a sua classe |
+| [Requisitos funcionais](requisitos-funcionais.md) | RF01 a RF73, com histórias e situação |
+| [Blueprint](blueprint.md) | Jornada do link ao vídeo baixado, em cinco camadas |
+| [Design system](design-system.md) | Cores, tipografia, componentes, padrões de tela e pendências |
+| [Como contribuir](../../CONTRIBUTING.md) | Passo a passo, testes e ligação com a documentação de UX |
+| [Código de Conduta](../../CODE_OF_CONDUCT.md) | Padrões de convivência e canal privado para relatos |
+| [ICLA](../../ICLA.md) e [CCLA](../../CCLA.md) | Acordos de contribuição para pessoas físicas e jurídicas |
+
+## Perguntas em aberto
+
+### Produto e perfis
+1. Os dois perfis, Criador de conteúdo e Operador da instalação, representam o público desejado?
+2. Quem instala o ClipScript e cria a voz para um Criador de conteúdo que não usa o terminal?
+3. A página deve abrir também no celular? Hoje o acesso é só no próprio computador.
+4. A estimativa de custo por vídeo e a verificação do ambiente, desejos da segunda protopersona, devem virar histórias?
+5. As sugestões HU15, HU16 e HU17 entram no produto? Em que ordem?
+
+### Critérios em discussão
+6. HU01: a página deve usar também o modelo de transcrição definido no `.env`?
+7. HU02: o sistema deve pedir confirmação antes de substituir um perfil de voz existente?
+8. HU02: o terminal deve pedir a confirmação de que a voz é da própria pessoa?
+9. HU04: a página deve aceitar também áudio ou vídeo gravado?
+10. HU08: a nova tentativa deve reaproveitar o roteiro já escrito?
+11. HU15: a revisão do roteiro deve ser exigida em todos os vídeos?
+12. HU15: a fila deve ser liberada para outros vídeos enquanto um roteiro aguarda revisão?
+13. HU16: a exclusão deve apagar também os arquivos do vídeo no computador?
+14. HU16: deve ser possível excluir um vídeo na fila ou em criação?
+15. HU17: deve ser possível gravar a voz direto no navegador?
+16. HU17: deve ser possível substituir pela página um perfil de voz existente?
+
+### Entrega e esteira
+17. HU18: o desenho da entrega ao Muse está aprovado? O Muse abre um MP4 do Google Drive e publica com collab? Falta o teste.
+18. HU18: o sistema deve entregar o vídeo sem aprovação manual?
+19. HU18: o usuário envia vários links de uma vez, ou o ClipScript busca os exemplos sozinho?
+
+### Contribuição
+20. Os textos do ICLA e do CCLA são modelos adaptados. Quem fará a revisão jurídica antes do primeiro aceite?
+
+## Histórico
+
+| Versão | Data | Mudança |
+|---|---|---|
+| 1.0.0 | 2026-12-29 | Primeira versão do pacote de UX, com CONTRIBUTING, Código de Conduta, ICLA e CCLA na raiz |
