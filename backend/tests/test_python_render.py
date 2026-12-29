@@ -1,9 +1,10 @@
 import json
 import shutil
+import subprocess
 import time
 
 import pytest
-from PIL import ImageChops, ImageFont
+from PIL import Image, ImageChops, ImageFont
 
 from app.agent.tools import scene_renderer
 from app.agent.tools.ffmpeg import inspect_media_impl
@@ -139,3 +140,85 @@ def test_stalled_ffmpeg_is_killed(monkeypatch, tmp_path):
     with pytest.raises(RuntimeError, match="tempo limite"):
         scene_renderer.render_scenes_impl(*write_inputs(tmp_path))
     assert time.monotonic() - started < 10
+
+
+needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="requer ffmpeg")
+
+
+def motor_video(folder, color="white", seconds=3.0):
+    """Imita o vídeo do motor, com um tom no lugar da voz."""
+    path = folder / "cenas.mp4"
+    lavfi = ["-f", "lavfi", "-i", f"color={color}:s=540x960:r=30:d={seconds}"]
+    tone = ["-f", "lavfi", "-i", f"sine=440:d={seconds}:r=48000", "-c:a", "aac"]
+    subprocess.run(["ffmpeg", "-v", "error", *lavfi, *tone, "-pix_fmt", "yuv420p", str(path)], check=True)
+    return str(path)
+
+
+def burn(folder, video, words, duration=3.0):
+    (folder / "t.json").write_text(json.dumps(transcript(*words)), encoding="utf-8")
+    out, log = str(folder / "legendado.mp4"), str(folder / "p.log")
+    return scene_renderer.burn_captions_impl(video, str(folder / "t.json"), out, duration, str(folder), log)
+
+
+def frame_at(video, t):
+    cmd = ["ffmpeg", "-v", "error", "-ss", str(t), "-i", video, "-frames:v", "1", "-f", "rawvideo", "-pix_fmt", "rgb24", "-"]
+    return Image.frombytes("RGB", (1080, 1920), subprocess.run(cmd, capture_output=True, check=True).stdout)
+
+
+def audio_md5(video):
+    cmd = ["ffmpeg", "-v", "error", "-i", video, "-map", "0:a", "-c", "copy", "-f", "md5", "-"]
+    return subprocess.run(cmd, capture_output=True, check=True).stdout
+
+
+SPEECH = (("Estude", 0.5, 0.9), ("coração", 0.9, 1.3))
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("color", ["white", "black"])
+def test_captions_are_readable_on_any_scene(tmp_path, color):
+    out = burn(tmp_path, motor_video(tmp_path, color), SPEECH)
+    silent, spoken, after = (frame_at(out, t).convert("L") for t in (0.2, 1.1, 2.5))
+    # Sem fala, a cena passa intacta.
+    for frame in (silent, after):
+        assert frame.getextrema()[0] >= 250 if color == "white" else frame.getextrema()[1] <= 5
+    # Com fala, há letra clara e contorno escuro, qualquer que seja a cena.
+    caption = spoken.crop((86, 1160, 994, 1440)).histogram()
+    assert sum(caption[:50]) > 5000 and sum(caption[200:]) > 5000
+    left, top, right, bottom = ImageChops.difference(silent, spoken).point(lambda v: 255 * (v > 40)).getbbox()
+    assert left >= 70 and right <= 1010 and top >= 1160 and bottom <= 1440
+
+
+@needs_ffmpeg
+def test_captioned_video_keeps_size_duration_and_audio(tmp_path):
+    video = motor_video(tmp_path)
+    out = burn(tmp_path, video, SPEECH)
+    info = inspect_media_impl(out, str(tmp_path))
+    assert (info["width"], info["height"], info["fps"], info["audio_codec"]) == (1080, 1920, 30, "aac")
+    assert info["duration"] == pytest.approx(3, abs=0.1)
+    assert audio_md5(out) == audio_md5(video)
+    assert "EXIT=0" in (tmp_path / "p.log").read_text(encoding="utf-8")
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("seconds", [2.0, 4.0])
+def test_captioned_video_follows_the_narration(tmp_path, seconds):
+    # O motor pode errar a duração por pouco: a legenda precisa ir até o fim da fala.
+    out = burn(tmp_path, motor_video(tmp_path, seconds=seconds), (("Fim", 2.4, 2.9),))
+    assert inspect_media_impl(out, str(tmp_path))["duration"] == pytest.approx(3, abs=0.1)
+    assert frame_at(out, 2.7).convert("L").getextrema()[0] < 50
+
+
+@needs_ffmpeg
+def test_caption_is_drawn_only_when_it_changes(tmp_path, monkeypatch):
+    drawn = []
+    draw = scene_renderer._draw_caption
+    monkeypatch.setattr(scene_renderer, "_draw_caption", lambda *args, **kw: (drawn.append(args[1]), draw(*args, **kw)))
+    burn(tmp_path, motor_video(tmp_path), SPEECH)
+    assert drawn == [0.5, 0.9]
+
+
+@needs_ffmpeg
+def test_caption_failure_is_reported(tmp_path):
+    (tmp_path / "quebrado.mp4").write_bytes(b"mp4")
+    with pytest.raises(RuntimeError, match="Falha ao executar ffmpeg"):
+        burn(tmp_path, str(tmp_path / "quebrado.mp4"), SPEECH)
