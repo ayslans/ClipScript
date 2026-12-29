@@ -195,3 +195,12 @@ Os testes de render são pulados sem `ffmpeg`, e os de `test_python_render.py` e
 | Serviço em produção | Métricas, tracing, circuit breaker para o LLM, IaC, liberação gradual |
 
 Não introduza microsserviços, CQRS, Event Sourcing, Saga, programação reativa, cache distribuído, Kubernetes ou GitOps: nada no domínio atual os justifica.
+
+<!-- ux:inicio -->
+## Documentação de UX
+O ClipScript transforma links, áudios e vídeos falados em vídeos curtos com a voz do usuário; atende o Criador de conteúdo e o Operador da instalação.
+
+- Antes de mudar telas ou fluxos, consulte `docs/ux/historias-de-usuario.md` e `docs/ux/classificacao-de-funcionalidades.md`.
+- Cores, tipografia e componentes: `docs/ux/design-system.md`.
+- Mudou um comportamento? Atualize a HU, o RF e a versão em `docs/ux/README.md` no mesmo PR.
+<!-- ux:fim -->

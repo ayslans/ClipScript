@@ -179,20 +179,7 @@ Veja as [issues abertas](https://github.com/ayslans/ClipScript/issues) para acom
 
 ## Como contribuir
 
-Sugestões são bem-vindas. Abra uma issue ou envie um pull request:
-
-1. Faça um fork do projeto
-2. Crie um branch (`git checkout -b minha-melhoria`)
-3. Rode os testes:
-   ```sh
-   docker build -t clipscript backend
-   docker run --rm --entrypoint bash clipscript -c \
-     '/opt/venv/bin/pip install -q --target /tmp/pt pytest && PYTHONPATH=/tmp/pt /opt/venv/bin/python -m pytest -q -p no:cacheprovider tests'
-   ```
-4. Faça o commit (`git commit -m 'Descreve a melhoria'`)
-5. Envie o branch (`git push origin minha-melhoria`) e abra o pull request
-
-As regras de arquitetura e estilo estão no [`CLAUDE.md`](CLAUDE.md).
+Sugestões, relatos de problema, documentação e código são bem-vindos. O passo a passo, os testes e o acordo de contribuição estão em [`CONTRIBUTING.md`](CONTRIBUTING.md). A participação segue o [Código de Conduta](CODE_OF_CONDUCT.md).
 
 <a href="https://github.com/ayslans/ClipScript/graphs/contributors">
   <img src="https://contrib.rocks/image?repo=ayslans/ClipScript" alt="Pessoas que contribuíram com o projeto" />
