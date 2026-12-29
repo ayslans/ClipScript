@@ -2,7 +2,7 @@
 
 Duas jornadas do **Criador de conteúdo**: do link do exemplo ao vídeo baixado pela página (HU03 a HU10 e HU21), nas seções 1 a 3, e dos roteiros da semana aos sete vídeos na pasta do Google Drive (HU18, HU19 e HU21), na seção 4. A etapa 1 é a preparação da voz (HU02), feita uma vez pelo **Operador da instalação**. As duas funções podem ser da mesma pessoa (hipótese a validar).
 
-A jornada parte do ClipScript já instalado e configurado (HU01). As cenas reais (HU21) estão implementadas no código, ainda sem prova com um vídeo completo e o Pexels. Os textos entre aspas são os da interface. Os códigos seguem o [levantamento de requisitos](levantamento-de-requisitos.md).
+A jornada parte do ClipScript já instalado e configurado (HU01). As cenas reais (HU21) estão implementadas no código, ainda sem prova com um vídeo completo. Os textos entre aspas são os da interface. Os códigos seguem o [levantamento de requisitos](levantamento-de-requisitos.md).
 
 ## 1. Da voz ao roteiro narrado
 
@@ -28,7 +28,7 @@ A jornada parte do ClipScript já instalado e configurado (HU01). As cenas reais
 | **Ações visíveis (frontstage)** | O painel mostra "Escolhendo as cenas" e "Buscando e montando as cenas", até "Etapa 8 de 8". | Cada item mostra link, data e selo: "Na fila", "Criando", "Pronto" ou "Falhou". Lista vazia mostra "Nenhum vídeo ainda". | O painel mostra "O vídeo não foi criado", o motivo e, se houver, o "Roteiro já escrito". Avisa que tentar de novo usa créditos da OpenAI. | O selo muda para "Pronto". O painel mostra o vídeo vertical e o "Roteiro". | O navegador recebe o arquivo `clipscript-<código>.mp4`. |
 | *Linha de interação interna* | *···* | *···* | *···* | *···* | *···* |
 | **Ações internas (backstage)** | A IA escolhe um termo de busca por trecho da fala. A voz é tratada, sem reverb e em volume constante. O motor busca e monta as cenas. O ClipScript confere o vídeo e desenha a legenda com o texto do roteiro. | A API lê os vídeos registrados, do mais recente ao mais antigo. A página repete a consulta a cada 2 segundos com vídeo ativo e a cada 15 sem. | A fila cria outro vídeo com o mesmo link e começa do início. O item com falha continua na lista. | A API entrega o vídeo concluído e o texto do roteiro. | A API envia o mesmo MP4 como anexo. |
-| **Processos de apoio** | API da OpenAI, motor de vídeo (MoneyPrinterTurbo), Pexels, Pillow e FFmpeg. | Arquivos `job.json` e seleção guardada no navegador. | Fila de vídeos e registro do servidor, com o detalhe dos erros internos. | Pasta de resultados no computador. | Pasta de resultados e pasta de downloads do navegador. |
+| **Processos de apoio** | API da OpenAI, motor de vídeo (MoneyPrinterTurbo), Pixabay, Coverr, Pillow e FFmpeg. | Arquivos `job.json` e seleção guardada no navegador. | Fila de vídeos e registro do servidor, com o detalhe dos erros internos. | Pasta de resultados no computador. | Pasta de resultados e pasta de downloads do navegador. |
 
 A etapa 9 só ocorre em caso de falha. Sem falha, a jornada segue da etapa 8 para a 10.
 
@@ -98,7 +98,7 @@ flowchart LR
 | Roteiro | "Nenhuma fala reconhecida no exemplo." | Usar um exemplo com fala. |
 | Narração | "A narração falhou após 5 tentativas nesta frase", seguida da frase, ou aviso de que o tom se afastou da voz | Tentar de novo, com outro roteiro. |
 | Início ou cenas | "O motor de vídeo não respondeu. Confira se o contêiner "motor" está ligado." | Pedir ao Operador da instalação que confira o motor e tentar de novo. |
-| Cenas | "Não foi possível buscar as cenas no Pexels. Confira a PEXELS_API_KEY ou tente de novo em uma hora." | Conferir a chave e o limite de buscas na conta do Pexels. |
+| Cenas | "Nenhuma cena foi encontrada no Pixabay nem no Coverr. Confira PIXABAY_API_KEY e COVERR_API_KEY ou tente de novo em uma hora." ou "Não foi possível baixar as cenas. Tente de novo mais tarde." | Conferir as chaves, a internet e o limite de buscas das duas contas. |
 | Cenas | "O motor de vídeo não recebeu a narração. Confira a MOTOR_KEY." | Pedir ao Operador da instalação que confira a chave. |
 | Cenas | "O motor de vídeo foi reiniciado durante a montagem.", "O motor de vídeo passou de 1 hora.", "O motor de vídeo não conseguiu montar as cenas." ou "O vídeo saiu incompleto.", seguidos de "Tente de novo." | Tentar de novo. |
 | Qualquer etapa | "O servidor foi interrompido. Tente de novo." | Tentar de novo com o servidor ativo. Os vídeos que estavam na fila continuam sozinhos. |
@@ -115,4 +115,4 @@ flowchart LR
 | **Ações visíveis (frontstage)** | A página mostra os roteiros. Sem o arquivo, orienta a colocá-lo na pasta. | Cada roteiro traz título, "Ler o texto" e, quando marcado, o número do vídeo. O contador mostra "7 de 7 escolhidos". Um roteiro com pendência fica inativo e mostra o motivo. | A ajuda informa que os vídeos da pasta serão substituídos e que as cenas usam créditos. | Os sete vídeos entram na lista. O painel mostra "Narrando com a sua voz", "Escolhendo as cenas" e "Buscando e montando as cenas". | O painel mostra "Salvo na pasta como SEMANANEW0.mp4", com a data. Com a pasta indisponível, mostra o motivo e "Salvar na pasta". |
 | *Linha de interação interna* | *···* | *···* | *···* | *···* | *···* |
 | **Ações internas (backstage)** | A API lê o arquivo a cada consulta, sem guardar cópia. | Separa os roteiros, retira rótulos e links e escreve os números por extenso. | Confere se o arquivo não mudou, remove da pasta os vídeos anteriores e cria sete pedidos. | Narra o texto sem reescrever, um vídeo por vez. O motor monta as cenas na ordem da fala, e o ClipScript põe a legenda. Depois de um reinício, a fila continua. | Copia cada vídeo pronto. Se a cópia falhar, repete depois do próximo vídeo ou ao reiniciar. |
-| **Processos de apoio** | Google Drive para computador e serviço da WSL que monta a pasta. | Leitor de roteiros da API. | Fila de vídeos e arquivos `job.json`. | Pocket TTS, Whisper, API da OpenAI, motor de vídeo, Pexels, Pillow e FFmpeg. | Pasta montada na WSL e sincronização do Google Drive. |
+| **Processos de apoio** | Google Drive para computador e serviço da WSL que monta a pasta. | Leitor de roteiros da API. | Fila de vídeos e arquivos `job.json`. | Pocket TTS, Whisper, API da OpenAI, motor de vídeo, Pixabay, Coverr, Pillow e FFmpeg. | Pasta montada na WSL e sincronização do Google Drive. |

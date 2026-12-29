@@ -15,15 +15,16 @@ def test_voice(client, root):
     assert client.post("/api/jobs", json={"url": URL}).status_code == 409
 
 
-@pytest.mark.parametrize("name", ["MOTOR_KEY", "PEXELS_API_KEY"])
+@pytest.mark.parametrize(
+    ("name", "file"),
+    [("MOTOR_KEY", "backend/.env.motor"), ("PIXABAY_API_KEY", "backend/.env."), ("COVERR_API_KEY", "backend/.env.")],
+)
 @pytest.mark.parametrize("value", [None, "", " "])
-def test_motor_keys_are_required(client, root, monkeypatch, name, value):
+def test_video_keys_are_required(client, root, monkeypatch, name, file, value):
     monkeypatch.delenv(name) if value is None else monkeypatch.setenv(name, value)
     response = client.post("/api/jobs", json={"url": URL})
-    assert (response.status_code, response.json()["detail"]) == (
-        409,
-        "Defina PEXELS_API_KEY e MOTOR_KEY em backend/.env.motor.",
-    )
+    detail = response.json()["detail"]
+    assert response.status_code == 409 and name in detail and file in detail
     assert not (root / "jobs").exists()
 
 
@@ -33,6 +34,18 @@ def test_short_motor_key_is_refused(client, root, monkeypatch):
     detail = response.json()["detail"]
     assert response.status_code == 409 and "32 caracteres" in detail and "backend/.env.motor" in detail
     assert "xxx" not in detail and not (root / "jobs").exists()
+
+
+@pytest.mark.parametrize("credit", [None, "Videos by Coverr (coverr.co)"])
+def test_job_shows_the_credit_to_publish(client, monkeypatch, credit):
+    def body(job_dir, on_step):
+        if credit:
+            (job_dir / "output").mkdir(parents=True)
+            (job_dir / "output" / "creditos.txt").write_text(credit, encoding="utf-8")
+
+    fake_run(monkeypatch, body)
+    job = client.post("/api/jobs", json={"url": URL}).json()
+    assert wait_for(client, job["id"], "completed")["credit"] == credit
 
 
 def test_job_lifecycle(client, monkeypatch):

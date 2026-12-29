@@ -1,5 +1,5 @@
 # Documentação de UX: ClipScript
-**Versão:** 1.2.0 · **Data:** 2026-12-29
+**Versão:** 1.3.0 · **Data:** 2026-12-29
 **Design system:** [artefato no Claude](https://claude.ai/artifact/8mjYzyt2P3wCi8CJHdpMrF), privado do dono; o conteúdo completo está em [design-system.md](design-system.md)
 
 | Documento | Conteúdo |
@@ -44,6 +44,7 @@
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.3.0 | 2026-12-29 | As cenas passam a vir do Pixabay e, na falta, do Coverr, no lugar do Pexels. Entram RF82 e RF83; RF01 e HU21 foram ajustados |
 | 1.2.0 | 2026-12-29 | Entra a HU21 (cenas reais nos vídeos narrados), com RF78 a RF81, implementada no código e ainda sem prova com um vídeo completo e o Pexels. O tratamento da voz substitui o reverb em RF26 e RF57. RF01, RF04, RF25, RF28, RF29 e RF55 foram ajustados ao novo visual |
 | 1.1.0 | 2026-12-29 | HU18 passa a ser a gravação dos vídeos na pasta do Google Drive; entram HU19 (vídeos da semana) e HU20 (API com login), com RF68 a RF77 redefinidos |
 | 1.0.0 | 2026-12-29 | Primeira versão do pacote de UX, com CONTRIBUTING, Código de Conduta, ICLA e CCLA na raiz |

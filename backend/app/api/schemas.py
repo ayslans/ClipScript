@@ -15,6 +15,8 @@ class NewJob(BaseModel):
 
 class JobDetail(Job):
     script: str | None = None
+    # Texto que a publicação do vídeo precisa trazer.
+    credit: str | None = None
 
 
 class Voice(BaseModel):

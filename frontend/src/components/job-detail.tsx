@@ -99,6 +99,11 @@ export function JobDetail({ id }: { id: string }) {
           <div className="flex flex-col items-start gap-5">
             <h2 className="text-xl font-semibold">Roteiro</h2>
             <p className="max-w-prose text-lg leading-relaxed">{job.script}</p>
+            {job.credit && (
+              <p className="max-w-prose">
+                Ao publicar, inclua na descrição: <strong className="select-all">{job.credit}</strong>
+              </p>
+            )}
             <a className={buttonVariants({ className: "h-11 px-4" })} href={`${videoUrl(job.id)}?download=1`}>
               <DownloadSimpleIcon weight="bold" aria-hidden />
               Baixar vídeo

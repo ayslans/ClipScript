@@ -40,7 +40,7 @@ export const jobSchema = z.object({
   created_at: z.string(),
 })
 
-export const jobDetailSchema = jobSchema.extend({ script: z.string().nullable() })
+export const jobDetailSchema = jobSchema.extend({ script: z.string().nullable(), credit: z.string().nullable() })
 
 const noteSchema = z.object({
   word: z.string(),

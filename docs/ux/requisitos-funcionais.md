@@ -1,10 +1,10 @@
 # Requisitos funcionais
 
-**Implementado:** confirmado no código. RF78 a RF81 ainda não foram provados com um vídeo completo e o Pexels. **Previsto:** item em aberto de "Próximos passos" no README do repositório. **Sugestão:** proposta desta documentação, sem decisão tomada.
+**Implementado:** confirmado no código. RF78 a RF83 ainda não foram provados com um vídeo completo. **Previsto:** item em aberto de "Próximos passos" no README do repositório. **Sugestão:** proposta desta documentação, sem decisão tomada.
 
 | Código | Requisito funcional | Histórias | Situação |
 |---|---|---|---|
-| RF01 | O sistema deve permitir que o Operador da instalação defina a chave da OpenAI, o token de voz e os modelos em um arquivo `.env`, e as chaves do motor de vídeo em `.env.motor`. | HU01 | Implementado |
+| RF01 | O sistema deve permitir que o Operador da instalação defina a chave da OpenAI, o token de voz, os modelos e as chaves do Pixabay e do Coverr em um arquivo `.env`, e a chave do motor de vídeo em `.env.motor`. | HU01 | Implementado |
 | RF02 | O sistema deve permitir que o Operador da instalação inicie a página e a API com um só comando. | HU01 | Implementado |
 | RF03 | O sistema deve aceitar acesso à página e à API só no próprio computador. | HU01 | Implementado |
 | RF04 | O sistema deve recusar a geração e informar o motivo quando a chave da OpenAI ou, nos vídeos narrados, as chaves do motor de vídeo não estiverem definidas. | HU01, HU04, HU11, HU12, HU13, HU21 | Implementado |
@@ -85,3 +85,5 @@
 | RF79 | O sistema deve mostrar nos vídeos narrados a legenda com o texto do roteiro e a palavra falada em destaque. | HU05, HU13, HU21 | Implementado |
 | RF80 | O sistema deve entregar a voz sem reverb e em volume constante. | HU05, HU11, HU12, HU13, HU21 | Implementado |
 | RF81 | O sistema deve informar o motivo da falha do motor de vídeo e permitir nova tentativa. | HU08, HU13, HU21 | Implementado |
+| RF82 | O sistema deve buscar as cenas no Pixabay e, quando ele não tiver uma que sirva, no Coverr. | HU21 | Implementado |
+| RF83 | O sistema deve mostrar o crédito a publicar quando o vídeo tiver cenas do Coverr. | HU21 | Implementado |

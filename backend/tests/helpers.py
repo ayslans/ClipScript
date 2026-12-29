@@ -49,12 +49,19 @@ def fake_run(monkeypatch, body=lambda job_dir, on_step: None):
     return calls
 
 
-def fake_footage(monkeypatch, seconds, on_call=lambda: None):
-    """O motor grava cenas pretas com um tom; devolve os pedidos recebidos."""
+def fake_footage(monkeypatch, seconds, on_call=lambda: None, source="pixabay"):
+    """O motor grava cenas pretas com um tom; devolve os pedidos recebidos, com os termos buscados."""
     calls = []
 
-    def create(job_id, script, terms, output_mp4, allowed_root="."):
-        calls.append((job_id, script, terms))
+    def fetch(terms, output_dir, allowed_root=".", log_path=None):
+        Path(output_dir).mkdir(parents=True)
+        clips = [Path(output_dir) / f"{index:03d}-{source}.mp4" for index in range(len(terms))]
+        for clip, term in zip(clips, terms, strict=True):
+            clip.write_text(term, encoding="utf-8")
+        return [str(clip) for clip in clips]
+
+    def create(job_id, script, clips, output_mp4, allowed_root="."):
+        calls.append((job_id, script, [Path(clip).read_text(encoding="utf-8") for clip in clips]))
         on_call()
         Path(output_mp4).parent.mkdir(parents=True, exist_ok=True)
         sources = ["-f", "lavfi", "-i", f"color=black:s=1080x1920:r=30:d={seconds}"]
@@ -62,6 +69,7 @@ def fake_footage(monkeypatch, seconds, on_call=lambda: None):
         subprocess.run(["ffmpeg", "-v", "error", "-y", *sources, "-c:a", "aac", output_mp4], check=True)
         return output_mp4
 
+    monkeypatch.setattr(footage, "fetch_scenes_impl", fetch)
     monkeypatch.setattr(footage, "create_footage_video_impl", create)
     monkeypatch.setattr(runner, "wait_until_idle", lambda: None)
     return calls

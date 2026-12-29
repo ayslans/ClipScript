@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+import shutil
 from pathlib import Path
 from typing import Any
 
@@ -14,10 +15,13 @@ from app.agent.state import PipelineState
 from app.agent.tools.ffmpeg import inspect_media_impl, treat_voice_impl
 from app.agent.tools.motor import CLIP_SECONDS, create_footage_video_impl
 from app.agent.tools.scene_renderer import burn_captions_impl
+from app.agent.tools.scenes import fetch_scenes_impl, uses_coverr
 from app.agent.tools.voice import release_models
 from app.core.errors import UserError
 
 MAX_DURATION_GAP = 1.5  # segundos entre a narração e o vídeo do motor
+# O plano gratuito do Coverr exige este texto na descrição de cada publicação.
+COVERR_CREDIT = "Videos by Coverr (coverr.co)"
 
 
 def split_speech(transcript: dict[str, Any]) -> list[str]:
@@ -76,7 +80,7 @@ def _check_footage(raw_mp4: str, duration: float, root: str, log_path: str) -> N
 
 
 def footage_node(state: PipelineState) -> dict[str, Any]:
-    """O motor monta as cenas sobre a voz tratada; a legenda e a música entram aqui."""
+    """Busca as cenas, e o motor as monta sobre a voz tratada; a legenda e a música entram aqui."""
     job_dir, root, log_path = Path(state["job_dir"]), state["root_dir"], state["log_path"]
     duration = state["metadata"]["duration"]
     raw_mp4, voiced_mp4, final_mp4 = (
@@ -90,7 +94,15 @@ def footage_node(state: PipelineState) -> dict[str, Any]:
     release_models()
     treat_voice_impl(state["audio_clean_path"], str(job_dir / "intermediate" / "voz.mp3"), root, log_path)
     script = Path(state["script_path"]).read_text(encoding="utf-8")
-    create_footage_video_impl(state["job_id"], script, state["footage_terms"], raw_mp4, root)
+    # Pasta à parte: é a única do ClipScript que o motor enxerga.
+    scenes_dir = Path(root) / "scenes" / state["job_id"]
+    try:
+        clips = fetch_scenes_impl(state["footage_terms"], str(scenes_dir), root, log_path)
+        create_footage_video_impl(state["job_id"], script, clips, raw_mp4, root)
+        if uses_coverr(str(scenes_dir)):
+            (job_dir / "output" / "creditos.txt").write_text(COVERR_CREDIT, encoding="utf-8")
+    finally:
+        shutil.rmtree(scenes_dir, ignore_errors=True)
     _check_footage(raw_mp4, duration, root, log_path)
     burn_captions_impl(raw_mp4, state["transcript_path"], voiced_mp4, duration, root, log_path)
     add_music(state, voiced_mp4, final_mp4)

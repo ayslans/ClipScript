@@ -20,6 +20,7 @@ services:
       - clipscript-models:/models
       - ./backend/jobs:/app/jobs
       - ./backend/voices:/app/voices
+      - clipscript-scenes:/app/scenes
       # Montada por infra/wsl/instalar.sh. Com rslave, o contêiner percebe a pasta montada depois dele.
       - type: bind
         source: /mnt/clipscript
@@ -43,8 +44,11 @@ services:
     restart: unless-stopped
     mem_limit: 2450m
     networks: [motor]
+    # A API cria o volume com o dono certo.
+    depends_on: [api]
     volumes:
       - ./infra/motor:/infra:ro
+      - clipscript-scenes:/MoneyPrinterTurbo/storage/local_videos:ro
     healthcheck:
       test: ["CMD", "python3", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8080/ping', timeout=3)"]
       interval: 30s
@@ -57,3 +61,5 @@ networks:
 volumes:
   clipscript-models:
     name: clipscript-models
+  clipscript-scenes:
+    name: clipscript-scenes

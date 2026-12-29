@@ -271,7 +271,7 @@ Origem: `backend/app/agent/tools/scene_renderer.py`. O desenho é feito em Pytho
 
 ### Vídeos narrados: link e roteiros da semana
 
-As cenas são vídeos do Pexels, montados pelo motor. O ClipScript só desenha a legenda. Origem: `backend/app/agent/tools/scene_renderer.py`.
+As cenas são vídeos do Pixabay e do Coverr, montados pelo motor. O ClipScript só desenha a legenda. Origem: `backend/app/agent/tools/scene_renderer.py`.
 
 | Elemento | Valor |
 |---|---|

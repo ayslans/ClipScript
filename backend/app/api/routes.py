@@ -84,8 +84,11 @@ def list_jobs(queue: Queue) -> list[Job]:
 
 @router.get("/jobs/{job_id}")
 def get_job(job: FoundJob, queue: Queue) -> JobDetail:
-    script = queue.jobs_dir / job.id / "intermediate" / "roteiro.txt"
-    return JobDetail(**job.model_dump(), script=script.read_text(encoding="utf-8") if script.is_file() else None)
+    def text(path: str) -> str | None:
+        file = queue.jobs_dir / job.id / path
+        return file.read_text(encoding="utf-8") if file.is_file() else None
+
+    return JobDetail(**job.model_dump(), script=text("intermediate/roteiro.txt"), credit=text("output/creditos.txt"))
 
 
 @router.get("/jobs/{job_id}/video")

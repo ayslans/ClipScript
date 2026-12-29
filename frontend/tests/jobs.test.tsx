@@ -8,7 +8,7 @@ import { job, mockApi, renderWithQuery, weekJob } from "./helpers"
 
 afterEach(() => vi.useRealTimers())
 
-const detail = (changes: object) => mockApi(() => ({ body: { ...job, script: null, ...changes } }))
+const detail = (changes: object) => mockApi(() => ({ body: { ...job, script: null, credit: null, ...changes } }))
 
 test("mostra a etapa em linguagem simples", async () => {
   detail({})
@@ -41,6 +41,13 @@ test("vídeo pronto tem player, roteiro e download", async () => {
     "href",
     `/api/jobs/${job.id}/video?download=1`,
   )
+})
+
+test("vídeo com cenas do Coverr mostra o crédito a publicar", async () => {
+  detail({ status: "completed", step: null, script: "Oi.", credit: "Videos by Coverr (coverr.co)" })
+  renderWithQuery(<JobDetail id={job.id} />)
+  expect(await screen.findByText("Videos by Coverr (coverr.co)")).toBeVisible()
+  expect(screen.getByText(/inclua na descrição/)).toBeVisible()
 })
 
 test("lista parada também percebe que a API caiu", async () => {

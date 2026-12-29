@@ -15,19 +15,9 @@ KEY = "chave-do-motor-com-32-caracteres!"
 DOWN = httpx.ConnectError("sem conexão")
 
 
-def sources(*terms):
-    """script.json do motor; cada item é (posição entre os termos com vídeo, termo)."""
-    records = [{"provider": "pexels", "search_term": term, "keyword_position": position} for position, term in terms]
-    return httpx.Response(200, json={"search_terms": [], "material_sources": records})
-
-
-def fake_motor(monkeypatch, states, *, created=None, download=None, deleted=None, scripts=(), **task):
-    """Responde pelo motor. Cada item de `states` é um estado, uma resposta pronta ou um erro de conexão.
-
-    `scripts` traz o script.json de cada montagem; sem ele, todos os termos tiveram cena.
-    """
+def fake_motor(monkeypatch, states, *, created=None, download=None, deleted=None, **task):
+    """Responde pelo motor. Cada item de `states` é um estado, uma resposta pronta ou um erro de conexão."""
     calls = []
-    scripts = iter(scripts)
     states = iter(states)
 
     def handler(request):
@@ -36,9 +26,6 @@ def fake_motor(monkeypatch, states, *, created=None, download=None, deleted=None
             return created or httpx.Response(200, json={"status": 200, "data": {"task_id": "t1"}})
         if request.method == "DELETE":
             return deleted or httpx.Response(200, json={"status": 200})
-        if request.url.path.endswith("/script.json"):
-            sent = json.loads(next(c for c in reversed(calls) if c.method == "POST").content)["video_terms"]
-            return next(scripts, None) or sources(*enumerate(sent))
         if "/download/" in request.url.path:
             return download or httpx.Response(200, content=b"mp4")
         state = next(states)
@@ -49,7 +36,7 @@ def fake_motor(monkeypatch, states, *, created=None, download=None, deleted=None
         if request.url.path == "/api/v1/tasks":  # aqui, `state` é a lista de estados das tarefas
             tasks = [{"task_id": f"t{index}", "state": item} for index, item in enumerate(state)]
             return httpx.Response(200, json={"status": 200, "data": {"tasks": tasks, "total": len(tasks)}})
-        data = {"task_id": "t1", "state": state, "audio_duration": 10, **task}
+        data = {"task_id": "t1", "state": state, **task}
         return httpx.Response(200, json={"status": 200, "data": data})
 
     # Troca só o transporte: endereço e chave continuam vindo do motor_client real.
@@ -61,9 +48,10 @@ def fake_motor(monkeypatch, states, *, created=None, download=None, deleted=None
     return calls
 
 
-def create(tmp_path, *terms):
+def create(tmp_path):
     out = str(tmp_path / "cenas.mp4")
-    return create_footage_video_impl("ab12cd34", "Oi. Tudo bem?", list(terms or ("desk", "exam")), out, str(tmp_path))
+    clips = ["/app/scenes/ab12cd34/000-pixabay.mp4", "/app/scenes/ab12cd34/001-coverr.mp4"]
+    return create_footage_video_impl("ab12cd34", "Oi. Tudo bem?", clips, out, str(tmp_path))
 
 
 def fails(tmp_path, match):
@@ -86,7 +74,6 @@ def test_creates_waits_downloads_and_deletes(tmp_path, monkeypatch):
     assert [(r.method, r.url.path) for r in calls] == [
         ("POST", "/api/v1/videos"),
         *[("GET", "/api/v1/tasks/t1")] * 3,
-        ("GET", "/api/v1/download/t1/script.json"),
         ("GET", "/api/v1/download/t1/final-1.mp4"),
         ("DELETE", "/api/v1/tasks/t1"),
     ]
@@ -94,12 +81,14 @@ def test_creates_waits_downloads_and_deletes(tmp_path, monkeypatch):
     assert json.loads(calls[0].content) == {
         "video_subject": "ab12cd34",
         "video_script": "Oi. Tudo bem?",
-        "video_terms": ["desk", "exam"],
         "video_aspect": "9:16",
-        "video_source": "pexels",
+        "video_source": "local",
+        "video_materials": [
+            {"provider": "local", "url": "ab12cd34/000-pixabay.mp4"},
+            {"provider": "local", "url": "ab12cd34/001-coverr.mp4"},
+        ],
         "video_clip_duration": 5,
         "video_concat_mode": "sequential",
-        "match_materials_to_script": True,
         "voice_name": "chatterbox:ab12cd34",
         "bgm_type": "",
         "subtitle_enabled": False,
@@ -110,7 +99,7 @@ def test_creates_waits_downloads_and_deletes(tmp_path, monkeypatch):
 def test_every_call_sends_the_key(tmp_path, monkeypatch):
     calls = fake_motor(monkeypatch, [1])
     create(tmp_path)
-    assert [call.headers["x-api-key"] for call in calls] == [KEY] * 5
+    assert [call.headers["x-api-key"] for call in calls] == [KEY] * 4
 
 
 @pytest.mark.parametrize(
@@ -132,75 +121,6 @@ def test_lost_task_is_reported(tmp_path, monkeypatch):
     calls = fake_motor(monkeypatch, [4, httpx.Response(404, json={"status": 404})])
     fails(tmp_path, "foi reiniciado")
     assert methods(calls) == ["POST", "GET", "GET", "DELETE"]
-
-
-def sent_terms(calls):
-    return [json.loads(call.content)["video_terms"] for call in calls if call.method == "POST"]
-
-
-@pytest.mark.parametrize(
-    ("terms", "found", "again"),
-    [
-        # O motor descarta "b" e completa o fim com outra cena de "a".
-        ("abcd", [(0, "a"), (1, "c"), (2, "d"), (0, "a")], "aacd"),
-        ("abcd", [(0, "b"), (1, "c"), (2, "d"), (0, "b")], "bbcd"),
-        ("abcd", [(0, "a"), (1, "b"), (2, "c"), (0, "a")], "abcc"),
-        ("abcd", [(0, "a"), (1, "d"), (0, "a"), (1, "d")], "aadd"),
-        # Termo repetido, com um só vídeo: a segunda vez também some.
-        ("aacd", [(0, "a"), (2, "c"), (3, "d"), (2, "c")], "accd"),
-        ("abac", [(0, "b"), (1, "a"), (2, "c"), (0, "b")], "bbac"),
-    ],
-)
-def test_scene_without_video_never_shifts_the_others(tmp_path, monkeypatch, terms, found, again):
-    calls = fake_motor(monkeypatch, [1, 1], scripts=[sources(*found)], audio_duration=20)
-    assert Path(create(tmp_path, *terms)).read_bytes() == b"mp4"
-    assert sent_terms(calls) == [list(terms), list(again)]
-    # A primeira montagem é apagada, sem baixar o vídeo, antes de criar a outra.
-    assert methods(calls) == ["POST", "GET", "GET", "DELETE", "POST", "GET", "GET", "GET", "DELETE"]
-
-
-def test_scenes_missing_twice_are_an_error(tmp_path, monkeypatch):
-    lost = [sources((0, "a"), (1, "c")), sources((0, "a"), (2, "c"))]
-    calls = fake_motor(monkeypatch, [1, 1], scripts=lost, audio_duration=15)
-    with pytest.raises(UserError, match="Pexels"):
-        create(tmp_path, "a", "b", "c")
-    assert methods(calls).count("POST") == methods(calls).count("DELETE") == 2
-    assert list(tmp_path.iterdir()) == []
-
-
-@pytest.mark.parametrize(("audio_duration", "attempts"), [(10, 1), (11, 2)])
-def test_last_term_is_needed_only_when_it_appears(tmp_path, monkeypatch, audio_duration, attempts):
-    calls = fake_motor(
-        monkeypatch, [1, 1], scripts=[sources((0, "a"), (1, "b"))], audio_duration=audio_duration
-    )
-    create(tmp_path, "a", "b", "c")
-    assert methods(calls).count("POST") == attempts
-
-
-def test_single_subject_has_nothing_to_shift(tmp_path, monkeypatch):
-    calls = fake_motor(monkeypatch, [1], scripts=[sources((0, "a"))])
-    create(tmp_path, "a", "a")
-    assert methods(calls).count("POST") == 1
-
-
-@pytest.mark.parametrize(
-    "script",
-    [
-        httpx.Response(404, json={"status": 404}),
-        httpx.Response(200, text="<html>"),
-        httpx.Response(200, json=[]),
-        httpx.Response(200, json={"search_terms": []}),
-        httpx.Response(200, json={"material_sources": None}),
-        sources(),
-        httpx.Response(200, json={"material_sources": [{"search_term": "desk"}]}),
-        sources((0, "outro")),
-    ],
-)
-def test_unreadable_script_keeps_the_video(tmp_path, monkeypatch, caplog, script):
-    calls = fake_motor(monkeypatch, [1], scripts=[script])
-    with caplog.at_level(logging.WARNING, logger="uvicorn.error"):
-        assert Path(create(tmp_path)).read_bytes() == b"mp4"
-    assert "conferir as cenas" in caplog.text and methods(calls).count("POST") == 1
 
 
 def test_waits_for_abandoned_tasks(monkeypatch):
@@ -266,7 +186,7 @@ def test_failed_cleanup_keeps_the_video(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize(
     ("stage", "message"),
-    [("audio", "narração"), ("materials", "Pexels"), ("video", "montar"), (["audio"], "montar")],
+    [("audio", "narração"), ("materials", "volume de cenas"), ("video", "montar"), (["audio"], "montar")],
 )
 def test_failure_reason_is_readable(stage, message, tmp_path, monkeypatch, caplog):
     calls = fake_motor(monkeypatch, [-1], failed_stage=stage, error="segredo abc")

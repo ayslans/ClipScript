@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import logging
-import math
 import os
 import re
 import time
@@ -27,17 +26,11 @@ PROCESSING, COMPLETE, FAILED = 4, 1, -1
 # Sem conexão, HTTP inesperado, resposta que não é JSON ou sem os campos do contrato.
 BAD_RESPONSE = (httpx.HTTPError, ValueError, KeyError, TypeError)
 
-NO_SCENES = (
-    "Não foi possível buscar as cenas no Pexels. Confira a PEXELS_API_KEY ou tente de novo em uma hora."
-)
-
-
 def missing_motor_keys() -> str | None:
-    key, pexels = (os.getenv(name, "").strip() for name in ("MOTOR_KEY", "PEXELS_API_KEY"))
-    if not key or not pexels:
-        return "Defina PEXELS_API_KEY e MOTOR_KEY em backend/.env.motor."
-    if len(key) < MIN_KEY_LENGTH:
-        return f"A MOTOR_KEY em backend/.env.motor precisa ter {MIN_KEY_LENGTH} caracteres ou mais."
+    if not all(os.getenv(name, "").strip() for name in ("PIXABAY_API_KEY", "COVERR_API_KEY")):
+        return "Defina PIXABAY_API_KEY e COVERR_API_KEY em backend/.env."
+    if len(os.getenv("MOTOR_KEY", "").strip()) < MIN_KEY_LENGTH:
+        return f"Defina MOTOR_KEY em backend/.env.motor, com {MIN_KEY_LENGTH} caracteres ou mais."
     return None
 
 
@@ -50,14 +43,14 @@ def motor_client() -> httpx.Client:
     )
 
 
-def _describe(error: Exception) -> str:
+def describe_error(error: Exception) -> str:
     # Sem str(error): a mensagem de um cabeçalho recusado pelo httpx traz a chave.
     status = f" {error.response.status_code}" if isinstance(error, httpx.HTTPStatusError) else ""
     return type(error).__name__ + status
 
 
 def _unavailable(error: Exception) -> UserError:
-    logger.warning("Motor de vídeo sem resposta válida: %s", _describe(error))
+    logger.warning("Motor de vídeo sem resposta válida: %s", describe_error(error))
     return UserError('O motor de vídeo não respondeu. Confira se o contêiner "motor" está ligado.')
 
 
@@ -66,16 +59,16 @@ def _data(response: httpx.Response) -> Any:
     return response.json()["data"]
 
 
-def _create_task(client: httpx.Client, job_id: str, script: str, terms: list[str]) -> str:
+def _create_task(client: httpx.Client, job_id: str, script: str, clips: list[str]) -> str:
     body = {
         "video_subject": job_id,
         "video_script": script,
-        "video_terms": terms,
         "video_aspect": "9:16",
-        "video_source": "pexels",
+        "video_source": "local",
+        # Caminhos dentro do volume de cenas, que o motor só lê.
+        "video_materials": [{"provider": "local", "url": f"{job_id}/{Path(clip).name}"} for clip in clips],
         "video_clip_duration": CLIP_SECONDS,
         "video_concat_mode": "sequential",
-        "match_materials_to_script": True,
         "voice_name": f"chatterbox:{job_id}",
         "bgm_type": "",
         "subtitle_enabled": False,
@@ -152,53 +145,8 @@ def _check(task: dict[str, Any]) -> None:
         if stage == "audio":
             raise UserError("O motor de vídeo não recebeu a narração. Confira a MOTOR_KEY.")
         if stage == "materials":
-            raise UserError(NO_SCENES)
+            raise UserError("O motor de vídeo não encontrou as cenas. Confira o volume de cenas do Docker Compose.")
         raise UserError("O motor de vídeo não conseguiu montar as cenas. Tente de novo.")
-
-
-def _missing_scenes(client: httpx.Client, task: dict[str, Any], task_id: str, terms: list[str]) -> list[int]:
-    """Posições dos termos que ficaram sem cena.
-
-    O motor descarta o termo sem vídeo, adianta os seguintes e ainda dá a tarefa como pronta.
-    """
-    if len(set(terms)) == 1:
-        return []
-    try:
-        response = client.get(f"/api/v1/download/{task_id}/script.json")
-        response.raise_for_status()
-        found: list[str] = []
-        previous = -1
-        for source in response.json()["material_sources"]:
-            # Quando a posição recua, os termos começam a se repetir para completar a duração.
-            if source["keyword_position"] <= previous:
-                break
-            previous = source["keyword_position"]
-            found.append(source["search_term"])
-        if not found or not set(found) <= set(terms):
-            raise ValueError("cenas sem relação com os termos")
-        # O motor para de buscar quando as cenas cobrem o áudio: o termo que não apareceria não faz falta.
-        visible = math.ceil(task["audio_duration"] / CLIP_SECONDS)
-    except BAD_RESPONSE as error:
-        logger.warning("Não foi possível conferir as cenas da tarefa %s: %s", task_id, _describe(error))
-        return []
-
-    missing = []
-    for index, term in enumerate(terms[:visible]):
-        if found and found[0] == term:
-            found.pop(0)
-        else:
-            missing.append(index)
-    return missing
-
-
-def _fill_missing(terms: list[str], missing: list[int]) -> list[str]:
-    """Troca cada termo sem cena pelo vizinho mais próximo que teve; no empate, o anterior."""
-
-    def neighbor(index: int) -> str:
-        found = [i for i in range(len(terms)) if i not in missing and terms[i] != terms[index]]
-        return terms[min(found, key=lambda i: abs(i - index), default=index)]
-
-    return [neighbor(index) if index in missing else term for index, term in enumerate(terms)]
 
 
 def _download(client: httpx.Client, task_id: str, dst: Path) -> None:
@@ -220,26 +168,19 @@ def _delete_task(client: httpx.Client, task_id: str) -> None:
     try:
         client.delete(f"/api/v1/tasks/{task_id}").raise_for_status()
     except httpx.HTTPError as error:
-        logger.warning("A tarefa %s não foi apagada do motor de vídeo: %s", task_id, _describe(error))
+        logger.warning("A tarefa %s não foi apagada do motor de vídeo: %s", task_id, describe_error(error))
 
 
 def create_footage_video_impl(
-    job_id: str, script: str, terms: list[str], output_mp4: str, allowed_root: str = "."
+    job_id: str, script: str, clips: list[str], output_mp4: str, allowed_root: str = "."
 ) -> str:
-    """Monta o vídeo com cenas reais no motor e grava o MP4 no caminho pedido."""
+    """O motor junta as cenas prontas, na ordem, sobre a narração, e o MP4 é gravado no caminho pedido."""
     dst = validate_safe_path(output_mp4, allowed_root)
     with motor_client() as client:
-        for _ in range(2):
-            task_id = _create_task(client, job_id, script, terms)
-            try:
-                task = _wait(client, task_id)
-                _check(task)
-                missing = _missing_scenes(client, task, task_id, terms)
-                if not missing:
-                    _download(client, task_id, dst)
-                    return str(dst)
-            finally:
-                _delete_task(client, task_id)
-            logger.warning("Vídeo %s: sem cena nos trechos %s de %d", job_id, missing, len(terms))
-            terms = _fill_missing(terms, missing)
-    raise UserError(NO_SCENES)
+        task_id = _create_task(client, job_id, script, clips)
+        try:
+            _check(_wait(client, task_id))
+            _download(client, task_id, dst)
+        finally:
+            _delete_task(client, task_id)
+    return str(dst)

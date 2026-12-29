@@ -67,7 +67,7 @@ flowchart LR
     processo[Processo de geração]
     ia{{IA da OpenAI}}
     motor[Motor de vídeo]
-    pexels{{Pexels}}
+    bancos{{Pixabay e Coverr}}
     plataformas{{YouTube, Instagram e TikTok}}
     pasta[(Pasta do Google Drive)]
     video[/Vídeo MP4/]
@@ -86,7 +86,7 @@ flowchart LR
     processo -->|baixa o áudio do exemplo| plataformas
     processo -->|pede roteiro e termos de busca| ia
     processo -->|pede a montagem das cenas| motor
-    motor -->|busca vídeos| pexels
+    processo -->|busca vídeos| bancos
     processo -->|narra com| voz
     processo -->|escreve| roteiro
     processo -->|gera| video
@@ -134,7 +134,7 @@ Títulos das histórias, usados em todos os documentos. A situação resume a hi
 | HU18 | Salvar os vídeos na pasta do Google Drive | Implementado |
 | HU19 | Escolher e gerar os vídeos da semana | Implementado |
 | HU20 | Acessar a API com segurança | Implementado |
-| HU21 | Ver cenas reais que acompanham a fala | Implementado no código, ainda sem prova com um vídeo completo e o Pexels |
+| HU21 | Ver cenas reais que acompanham a fala | Implementado no código, ainda sem prova com um vídeo completo |
 
 ## 7. Requisitos não funcionais e restrições
 
@@ -143,11 +143,11 @@ Títulos das histórias, usados em todos os documentos. A situação resume a hi
 - **Um vídeo por vez:** os demais pedidos da página aguardam na fila (`backend/app/services/job_queue.py`). A linha de comando não usa a fila.
 - **Pasta do Google Drive:** a WSL monta a pasta do Windows, e o Google Drive precisa estar aberto. Só os arquivos `SEMANANEW0.mp4` a `SEMANANEW6.mp4` são gravados ou removidos nela.
 - **Roteiros da semana:** até 300 palavras cada, narrados sem reescrita pela IA.
-- **Privacidade:** a transcrição e a clonagem ocorrem na máquina do usuário. O texto transcrito vai para a OpenAI e, em entradas de vídeo, também algumas imagens do resultado. O Pexels recebe só os termos de busca.
+- **Privacidade:** a transcrição e a clonagem ocorrem na máquina do usuário. O texto transcrito vai para a OpenAI e, em entradas de vídeo, também algumas imagens do resultado. O Pixabay e o Coverr recebem só os termos de busca.
 - **Voz:** o perfil é dado biométrico, fica fora do Git e só deve ser criado com o consentimento da própria pessoa.
 - **Links:** apenas `https` do YouTube, Instagram e TikTok, vídeos públicos, de até 10 minutos e 200 MB (`backend/app/agent/tools/download.py`).
 - **Direitos:** do exemplo só o tema é aproveitado. Imagem e som não entram no resultado.
-- **Custo:** cada geração usa créditos da conta da OpenAI do usuário a partir da escrita do roteiro ou das cenas. Os vídeos da semana usam créditos só nas cenas. Tentar de novo começa outra geração, com novo uso de créditos. As cenas dos vídeos narrados contam no limite de buscas da conta do Pexels.
+- **Custo:** cada geração usa créditos da conta da OpenAI do usuário a partir da escrita do roteiro ou das cenas. Os vídeos da semana usam créditos só nas cenas. Tentar de novo começa outra geração, com novo uso de créditos. As cenas dos vídeos narrados contam no limite de buscas das contas do Pixabay e do Coverr. No plano gratuito, o Coverr exige crédito na descrição da publicação.
 - **Interface:** página responsiva, em português do Brasil, só com tema claro.
 - **Transcrição:** a página usa o modelo `small`, fixado em `docker-compose.yml`; a linha de comando usa `medium` ou o valor do `.env`, exceto em `--narrar`, que roda no contêiner da API e usa `small`.
 - **Ambiente:** Docker no Linux ou na WSL; a imagem ocupa cerca de 5 GB.

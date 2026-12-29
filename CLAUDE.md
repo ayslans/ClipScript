@@ -1,6 +1,6 @@
 # ClipScript: instruções para assistentes de código
 
-Pipeline local em Python que recebe um vídeo ou áudio falado, transcreve e renderiza um MP4. Com vídeo, um LLM gera storyboard e composição HyperFrames (HTML/CSS/GSAP), que são validados. Só com áudio, o LLM escolhe títulos e ícones e o Python desenha o vídeo. Com `--narrar`, a entrada é só um exemplo: o LLM escreve um roteiro original, a voz clonada do usuário o narra e o motor (MoneyPrinterTurbo) monta cenas reais do Pexels. Uma API FastAPI e uma página Next.js fazem isso a partir de um link ou de sete roteiros prontos por semana, lidos de uma pasta do Google Drive, onde os vídeos são salvos. Uso local, um job por vez, sem banco ou CI.
+Pipeline local em Python que recebe um vídeo ou áudio falado, transcreve e renderiza um MP4. Com vídeo, um LLM gera storyboard e composição HyperFrames (HTML/CSS/GSAP), que são validados. Só com áudio, o LLM escolhe títulos e ícones e o Python desenha o vídeo. Com `--narrar`, a entrada é só um exemplo: o LLM escreve um roteiro original, a voz clonada do usuário o narra e o motor (MoneyPrinterTurbo) monta cenas reais do Pixabay e do Coverr. Uma API FastAPI e uma página Next.js fazem isso a partir de um link ou de sete roteiros prontos por semana, lidos de uma pasta do Google Drive, onde os vídeos são salvos. Uso local, um job por vez, sem banco ou CI.
 
 ## Stack
 
@@ -18,10 +18,10 @@ Pipeline local em Python que recebe um vídeo ou áudio falado, transcreve e ren
 | Mídia | binários `ffmpeg` e `ffprobe` no PATH |
 | Composição e render | CLI `hyperframes` 0.10.80 via `npx` (versão fixa em `HYPERFRAMES_PACKAGE`), Node.js >= 22.19 |
 | Render só de áudio | Pillow para os quadros, FFmpeg por stdin; fontes Inter e Font Awesome 4.7 |
-| Cenas dos vídeos narrados | MoneyPrinterTurbo 1.3.14 ("motor"), imagem oficial sem alterações, chamado por `httpx`; cenas do Pexels |
+| Cenas dos vídeos narrados | MoneyPrinterTurbo 1.3.14 ("motor"), imagem oficial sem alterações, chamado por `httpx`; cenas do Pixabay e, na falta, do Coverr |
 | Persistência | arquivos em `jobs/{job_id}/`, sem banco |
 
-Variáveis de ambiente (`.env`, lido por `load_dotenv`): `OPENAI_API_KEY` (obrigatória), `LLM_MODEL` (`gpt-6.1-terra`; o `gpt-4o` não passou na revisão visual), `WHISPER_MODEL` (`medium`), `WHISPER_DEVICE` (`auto`), `WHISPER_COMPUTE_TYPE` (`float16` em `cuda`, senão `int8`), `HF_TOKEN` (só para `--criar-voz`; exige aceitar os termos de `kyutai/pocket-tts`). Em `backend/.env.jwt`, lido por `api` e `web`: `API_JWT_SECRET` (32 caracteres ou mais), `API_USER` e `API_PASSWORD` (12 ou mais); a API não sobe sem eles. Em `backend/.env.motor`, lido por `api` e `motor`: `PEXELS_API_KEY` e `MOTOR_KEY` (32 ou mais); sem o arquivo, o Compose não sobe, e sem as chaves nenhum vídeo narrado começa. `MOTOR_URL` é opcional (`http://motor:8080`). `DRIVE_FOLDER` é fixada em `docker-compose.yml`.
+Variáveis de ambiente (`.env`, lido por `load_dotenv`): `OPENAI_API_KEY` (obrigatória), `LLM_MODEL` (`gpt-6.1-terra`; o `gpt-4o` não passou na revisão visual), `WHISPER_MODEL` (`medium`), `WHISPER_DEVICE` (`auto`), `WHISPER_COMPUTE_TYPE` (`float16` em `cuda`, senão `int8`), `PIXABAY_API_KEY` e `COVERR_API_KEY` (obrigatórias nos vídeos narrados), `HF_TOKEN` (só para `--criar-voz`; exige aceitar os termos de `kyutai/pocket-tts`). Em `backend/.env.jwt`, lido por `api` e `web`: `API_JWT_SECRET` (32 caracteres ou mais), `API_USER` e `API_PASSWORD` (12 ou mais); a API não sobe sem eles. Em `backend/.env.motor`, lido por `api` e `motor`: `MOTOR_KEY` (32 ou mais); sem o arquivo, o Compose não sobe, e sem as três chaves nenhum vídeo narrado começa. `MOTOR_URL` é opcional (`http://motor:8080`). `DRIVE_FOLDER` é fixada em `docker-compose.yml`.
 
 ## Mapa de arquivos
 
@@ -45,7 +45,8 @@ Variáveis de ambiente (`.env`, lido por `load_dotenv`): `OPENAI_API_KEY` (obrig
 | `backend/app/agent/tools/whisper.py` | Adaptador faster-whisper; grava `transcript.json`; modelo em cache por `lru_cache` |
 | `backend/app/agent/tools/score.py` | Partitura da fala: nota, duração e intensidade de cada palavra |
 | `backend/app/agent/tools/voice.py` | Perfil de voz e narração com Pocket TTS |
-| `backend/app/agent/tools/motor.py` | Cliente HTTP do motor: cria, acompanha, baixa e apaga a tarefa, e a refaz uma vez se um termo ficar sem cena; `missing_motor_keys` e `wait_until_idle` |
+| `backend/app/agent/tools/motor.py` | Cliente HTTP do motor: cria, acompanha, baixa e apaga a tarefa; `missing_motor_keys` e `wait_until_idle` |
+| `backend/app/agent/tools/scenes.py` | Busca cada cena no Pixabay e, na falta, no Coverr, e a corta em 1080x1920 e 5 s |
 | `backend/app/agent/tools/hyperframes.py` | Adaptador do CLI: `lint`, `check`, `snapshot`, `render` |
 | `backend/app/agent/tools/scene_renderer.py` | Vídeo de entrada só de áudio: tempo das cenas e legendas, layout, desenho dos quadros e envio ao FFmpeg. Nos vídeos narrados, `burn_captions_impl` só põe a legenda sobre as cenas. `ICONS` é o vocabulário de ícones do LLM |
 | `backend/config/DESIGN.md` | Guia visual das entradas com vídeo, enviado inteiro ao LLM; valores iniciais neutros |
@@ -53,7 +54,7 @@ Variáveis de ambiente (`.env`, lido por `load_dotenv`): `OPENAI_API_KEY` (obrig
 | `backend/tests/test_python_render.py` | Testes do render em Python; exigem as fontes do contêiner |
 | `backend/tests/test_voice.py` | Testes de partitura, voz e narração; exigem as dependências do contêiner |
 | `backend/tests/test_week_scripts.py`, `test_week.py`, `test_auth.py` | Testes do arquivo semanal, da leva com a pasta e do acesso; `helpers.py` e `conftest.py` são comuns |
-| `backend/tests/test_motor.py`, `test_motor_voice.py`, `test_footage.py` | Testes do cliente do motor, da rota da narração e das cenas, sem internet |
+| `backend/tests/test_scenes.py`, `test_motor.py`, `test_motor_voice.py`, `test_footage.py` | Testes da busca de cenas, do cliente do motor, da rota da narração e das cenas, sem internet |
 | `backend/voices/default/` | Perfil da voz do usuário: `timbre.safetensors`, `partitura.json` e a gravação. Dado biométrico, fora do Git e da imagem |
 | `backend/jobs/` | Artefatos por execução, inclusive `scenes/`, a composição gerada pelo LLM e sobrescrita a cada tentativa |
 | `frontend/src/` | Página: `proxy.ts` (assina com JWT os pedidos à API), `app/` (rotas), `components/`, `hooks/queries.ts` (TanStack Query), `stores/selection.ts` (job selecionado), `lib/api.ts` (contratos Zod e chamadas). Testes em `frontend/tests/` |
@@ -97,7 +98,7 @@ Com `--narrar` ou pela API (`voice_dir` no estado), o vídeo de exemplo só forn
                                  -> legenda -> output/render_voiced.mp4 -> ducking, se houver trilha -> output/output_final.mp4
 ```
 
-Antes do primeiro nó, `run_job` chama `wait_until_idle`: motor desligado ou ocupado aparece antes de carregar modelos ou gastar créditos. Em `footage`, `release_models` libera os modelos de voz antes do motor, pois os dois não cabem juntos na memória. O motor recebe roteiro e termos em `POST /api/v1/videos`, busca `voz.mp3` em `POST /motor/v1/audio/speech` da API e monta as cenas sem legenda nem música. O MP4 dele é conferido (faixas e duração) antes da legenda. Falha do motor vira `UserError`, sem volta ao visual antigo.
+Antes do primeiro nó, `run_job` chama `wait_until_idle`: motor desligado ou ocupado aparece antes de carregar modelos ou gastar créditos. Em `footage`, `release_models` libera os modelos de voz antes do motor, pois os dois não cabem juntos na memória. `fetch_scenes_impl` grava uma cena por termo em `scenes/{job_id}/`, no volume `clipscript-scenes`, que o motor só lê e que é limpo ao fim. O motor recebe roteiro e caminhos em `POST /api/v1/videos`, busca `voz.mp3` em `POST /motor/v1/audio/speech` da API e monta as cenas sem legenda nem música. O MP4 dele é conferido (faixas e duração) antes da legenda. Falha do motor vira `UserError`, sem volta ao visual antigo. Com cenas do Coverr, `output/creditos.txt` guarda o crédito que a página mostra.
 
 `narrate` fala frase por frase: gerar o roteiro inteiro de uma vez pulava trechos. Cada frase é transcrita e refeita até `NARRATION_TAKES` vezes; vale a primeira com semelhança `GOOD_TAKE` ou, no fim, a melhor acima de `ACCEPTABLE_TAKE`. Depois, a mediana do tom não pode se afastar mais de `MAX_PITCH_SHIFT` semitons da partitura da voz.
 
@@ -126,7 +127,7 @@ Remova cada item ao resolvê-lo.
 
 1. Erro de ambiente no CLI `hyperframes` é tratado como erro de geração e consome tentativas.
 2. Uma montagem abandonada segue no motor até terminar, pois a API dele não cancela tarefas. O próximo vídeo narrado espera antes de começar.
-3. As cenas reais ainda não foram provadas com um vídeo completo e o Pexels.
+3. As cenas reais ainda não foram provadas com um vídeo completo e chaves reais do Pixabay e do Coverr.
 
 ## Comandos
 
@@ -197,7 +198,7 @@ Os testes de render são pulados sem `ffmpeg`, e os de `test_python_render.py` e
 - Na pasta do Google Drive, grave ou remova só `SEMANANEW0.mp4` a `SEMANANEW6.mp4`, por `drive_folder.py`, que confere a montagem antes. Não registre o conteúdo dos roteiros em log nem o endereço da pasta no repositório.
 - Trate mídia, transcript e saída do LLM como não confiáveis. O HTML e o JS gerados são executados em um navegador durante `check`, `snapshot` e `render`: não exponha segredos nesse processo nem permita recursos remotos sem necessidade.
 - Nunca grave chaves em código, log ou artefato. Mantenha `.env`, `.env.jwt`, `.env.motor`, `jobs/` e `voices/` fora do Git. Crie perfil de voz só com o consentimento da própria pessoa.
-- Transcript, metadados e snapshots são enviados à OpenAI. O Pexels recebe só os termos de busca. Não inclua dados além do necessário e avise antes de acrescentar outro destino.
+- Transcript, metadados e snapshots são enviados à OpenAI. O Pixabay e o Coverr recebem só os termos de busca. A chave do Pixabay vai no endereço: nunca registre URL nem `str(error)` do `httpx`. Não inclua dados além do necessário e avise antes de acrescentar outro destino.
 
 ## Falhas e observabilidade
 

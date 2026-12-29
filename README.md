@@ -62,11 +62,11 @@ O ClipScript recebe um áudio ou um vídeo falado em português, transcreve a fa
 
 Em todos os casos, a palavra falada fica em destaque na legenda. A voz é tratada para soar menos abafada e com volume constante.
 
-Nos vídeos narrados, a IA escolhe um termo de busca para cada trecho da fala. O [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo) 1.3.14, um projeto aberto sob licença MIT, busca as cenas no [Pexels](https://www.pexels.com) e as monta em 1080x1920, na ordem da fala. Ele roda em um contêiner próprio, chamado aqui de motor. A legenda é desenhada pelo ClipScript, com o texto do roteiro.
+Nos vídeos narrados, a IA escolhe um termo de busca para cada trecho da fala. O [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo) 1.3.14, um projeto aberto sob licença MIT, monta as cenas em 1080x1920, na ordem da fala. O ClipScript busca cada cena no [Pixabay](https://pixabay.com) e, quando ele não tem uma que sirva, no [Coverr](https://coverr.co). O MoneyPrinterTurbo roda em um contêiner próprio, chamado aqui de motor. A legenda é desenhada pelo ClipScript, com o texto do roteiro.
 
-As cenas reais já estão no código, com testes automáticos. Falta a prova com um vídeo completo e cenas do Pexels.
+As cenas reais já estão no código, com testes automáticos. Falta a prova com um vídeo completo e cenas dos dois bancos.
 
-A transcrição e a clonagem da voz são feitas na sua máquina. O texto transcrito é enviado à API da OpenAI e, em entradas de vídeo, também algumas imagens do resultado. O Pexels recebe só os termos de busca.
+A transcrição e a clonagem da voz são feitas na sua máquina. O texto transcrito é enviado à API da OpenAI e, em entradas de vídeo, também algumas imagens do resultado. O Pixabay e o Coverr recebem só os termos de busca.
 
 <p align="right">(<a href="#readme-top">voltar ao topo</a>)</p>
 
@@ -89,7 +89,7 @@ Também usa [faster-whisper](https://github.com/SYSTRAN/faster-whisper) na trans
 
 * [Docker](https://docs.docker.com/get-started/get-docker/) no Linux ou na WSL. A imagem ocupa cerca de 5 GB e já inclui Python, Node.js, FFmpeg, Chromium e as fontes.
 * Uma chave da [API da OpenAI](https://platform.openai.com/api-keys). Cada vídeo gerado consome créditos.
-* Uma chave da [API do Pexels](https://www.pexels.com/api/), para os vídeos narrados.
+* Para os vídeos narrados, uma chave da [API do Pixabay](https://pixabay.com/api/docs/) e uma da [API do Coverr](https://coverr.co/developers).
 
 ### Instalação
 
@@ -134,9 +134,11 @@ Os arquivos `.env`, `.env.jwt` e `.env.motor` e as pastas `jobs/` e `voices/` es
    read -rsp "Senha: " S; printf "API_JWT_SECRET=%s\nAPI_USER=admin\nAPI_PASSWORD='%s'\n" "$(openssl rand -hex 32)" "$S" > backend/.env.jwt; unset S
    ```
    Evite aspas simples e barra invertida na senha.
-5. Crie a sua chave na [API do Pexels](https://www.pexels.com/api/) e grave as chaves do motor de vídeo. O comando pede a chave do Pexels e gera a `MOTOR_KEY`, que protege a conversa entre a API e o motor. O arquivo fica fora do Git:
+5. Crie as suas chaves na [API do Pixabay](https://pixabay.com/api/docs/) e na [API do Coverr](https://coverr.co/developers). O comando pede as duas, grava no `.env` e gera a `MOTOR_KEY`, que protege a conversa entre a API e o motor. Os arquivos ficam fora do Git:
    ```sh
-   read -rsp "Chave do Pexels: " P; printf "PEXELS_API_KEY=%s\nMOTOR_KEY=%s\n" "$P" "$(openssl rand -hex 32)" > backend/.env.motor; unset P
+   read -rsp "Chave do Pixabay: " P; echo; read -rsp "Chave do Coverr: " C; echo
+   printf "\nPIXABAY_API_KEY=%s\nCOVERR_API_KEY=%s\n" "$P" "$C" >> backend/.env; unset P C
+   printf "MOTOR_KEY=%s\n" "$(openssl rand -hex 32)" > backend/.env.motor
    ```
    Sem `backend/.env.motor`, o Docker Compose não sobe nenhum serviço.
 6. Suba a API, a página e o motor. Os contêineres só iniciam depois dos passos 3, 4 e 5. Na primeira vez, a imagem do motor é baixada do GitHub Container Registry:
@@ -168,7 +170,9 @@ A voz fala exatamente o texto mostrado na página, sem os rótulos, links, emoji
 
 Ao gerar uma nova semana, os vídeos `SEMANANEW` anteriores saem da pasta e continuam na página. Se a pasta estiver indisponível, o vídeo fica guardado e é salvo depois, sem nova geração.
 
-Cada semana deve usar cerca de 100 buscas do Pexels. É uma estimativa, ainda sem medição. Confira na sua conta do Pexels o limite de buscas. Se ele acabar, o vídeo falha com o motivo na página, e você pode tentar de novo mais tarde.
+Cada semana deve usar cerca de 100 buscas. É uma estimativa, ainda sem medição. O Pixabay aceita 100 por minuto, e o plano gratuito do Coverr, 50 por hora. Se um trecho ficar sem cena nos dois, o vídeo usa outra cena do assunto mais próximo.
+
+No plano gratuito, o Coverr exige o texto "Videos by Coverr (coverr.co)" na descrição de cada publicação com cenas dele. A página do vídeo avisa quando ele é necessário. O Pixabay não exige crédito.
 
 ### Pela linha de comando
 
@@ -196,12 +200,13 @@ Nos dois casos, o vídeo fica em `backend/jobs/<id>/output/output_final.mp4`. A 
 |---|---|---|
 | `OPENAI_API_KEY` | obrigatória | Chave da API da OpenAI |
 | `LLM_MODEL` | `gpt-6.1-terra` | Modelo que planeja as cenas |
+| `PIXABAY_API_KEY` | obrigatória nos vídeos narrados | Chave da API do Pixabay, primeira fonte das cenas |
+| `COVERR_API_KEY` | obrigatória nos vídeos narrados | Chave da API do Coverr, usada quando o Pixabay não tem a cena |
 | `HF_TOKEN` | opcional | Token do Hugging Face, só para criar o perfil de voz |
 | `WHISPER_MODEL` | `medium` | Modelo de transcrição; `small` é mais rápido e menos preciso. No Docker Compose, é sempre `small` |
 
 | Variável do `.env.motor` | Padrão | Função |
 |---|---|---|
-| `PEXELS_API_KEY` | obrigatória nos vídeos narrados | Chave da API do Pexels |
 | `MOTOR_KEY` | obrigatória nos vídeos narrados | Chave interna entre a API e o motor, com 32 caracteres ou mais |
 
 Cada frase da narração é conferida e refeita se pular ou repetir trechos. Clone apenas a sua própria voz: o perfil fica em `backend/voices/`, fora do Git.
@@ -225,7 +230,7 @@ Depois de alterar um desses arquivos, construa a imagem de novo.
 - [x] Vídeos da semana salvos na pasta do Google Drive
 - [x] API e Swagger com login
 - [x] Cenas reais nos vídeos narrados, no código
-- [ ] Prova das cenas reais com um vídeo completo e o Pexels
+- [ ] Prova das cenas reais com um vídeo completo
 - [ ] Evitar palavras isoladas na segunda linha da legenda
 - [ ] Limitar o tamanho dos títulos e a duração mínima da última cena
 - [ ] Teste automático do fluxo completo com vídeo de entrada
@@ -263,7 +268,7 @@ Link do projeto: [https://github.com/ayslans/ClipScript](https://github.com/aysl
 * [Best-README-Template](https://github.com/othneildrew/Best-README-Template), modelo deste README
 * [Pocket TTS](https://huggingface.co/kyutai/pocket-tts), da Kyutai, modelo de voz sob licença CC BY 4.0
 * [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo), motor que monta as cenas, sob licença MIT
-* [Pexels](https://www.pexels.com), origem dos vídeos usados nas cenas
+* [Pixabay](https://pixabay.com) e [Coverr](https://coverr.co), origem dos vídeos usados nas cenas
 * [Inter](https://rsms.me/inter/), fonte dos textos
 * [Font Awesome](https://fontawesome.com/v4/), ícones
 

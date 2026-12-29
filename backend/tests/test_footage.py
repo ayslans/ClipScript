@@ -177,7 +177,9 @@ def test_short_video_is_rejected(state, monkeypatch):
 @needs_ffmpeg
 @pytest.mark.parametrize("broken", ["sem áudio", "ilegível"])
 def test_broken_video_is_rejected(state, monkeypatch, broken):
-    def motor(job_id, script, terms, output_mp4, allowed_root="."):
+    fake_footage(monkeypatch, DURATION)
+
+    def motor(job_id, script, clips, output_mp4, allowed_root="."):
         Path(output_mp4).parent.mkdir(parents=True, exist_ok=True)
         if broken == "ilegível":
             Path(output_mp4).write_bytes(b"mp4")
@@ -193,6 +195,7 @@ def test_broken_video_is_rejected(state, monkeypatch, broken):
 @needs_ffmpeg
 def test_motor_failure_leaves_no_old_video(state, monkeypatch):
     old_final(state)
+    fake_footage(monkeypatch, DURATION)
 
     def motor(*args, **kwargs):
         raise UserError("O motor de vídeo não respondeu.")
@@ -201,6 +204,18 @@ def test_motor_failure_leaves_no_old_video(state, monkeypatch):
     with pytest.raises(UserError, match="não respondeu"):
         footage_node(state)
     assert not final_video(state).exists()
+    assert not list((Path(state["root_dir"]) / "scenes").iterdir())
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize(("source", "credited"), [("pixabay", False), ("coverr", True)])
+def test_coverr_scenes_leave_the_credit(state, monkeypatch, source, credited):
+    fake_footage(monkeypatch, DURATION, source=source)
+    footage_node(state)
+    credit = final_video(state).with_name("creditos.txt")
+    assert credit.is_file() == credited
+    assert not credited or credit.read_text(encoding="utf-8") == "Videos by Coverr (coverr.co)"
+    assert not list((Path(state["root_dir"]) / "scenes").iterdir())  # as cenas não se acumulam no disco
 
 
 @needs_ffmpeg

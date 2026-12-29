@@ -10,7 +10,7 @@ A marca "ainda não atendido" indica o requisito Previsto ou Sugestão que cobre
 
 ### HU01: Instalar e configurar o ClipScript
 - O operador deve conseguir definir a chave da OpenAI em um arquivo `.env`, criado a partir do modelo do repositório. **[Essencial]**
-- O operador deve conseguir gravar a chave do Pexels e a chave interna do motor de vídeo em `backend/.env.motor`, com um só comando. **[Essencial]**
+- O operador deve conseguir gravar as chaves do Pixabay e do Coverr em `backend/.env` e a chave interna do motor de vídeo em `backend/.env.motor`, com comandos prontos. **[Essencial]**
 - O sistema deve abrir a página em http://localhost:3000 depois de um só comando do Docker Compose. **[Essencial]**
 - O sistema deve aceitar acesso à página só no próprio computador, sem login. **[Essencial]**
 - O sistema deve informar no terminal quando a chave da OpenAI não estiver definida, sem iniciar a geração. **[Essencial]**
@@ -209,7 +209,7 @@ A marca "ainda não atendido" indica o requisito Previsto ou Sugestão que cobre
 ## 10. Funcionalidade: Cenas dos vídeos narrados
 
 ### HU21: Ver cenas reais que acompanham a fala
-Implementada no código, ainda sem prova com um vídeo completo e o Pexels.
+Implementada no código, ainda sem prova com um vídeo completo.
 
 - O sistema deve escolher um termo de busca para cada trecho da fala e montar as cenas na mesma ordem. **[Essencial]**
 - O sistema deve entregar o vídeo em 1080x1920. **[Essencial]**
@@ -218,5 +218,7 @@ Implementada no código, ainda sem prova com um vídeo completo e o Pexels.
 - O sistema deve informar o motivo quando o motor de vídeo não responder, não conseguir as cenas ou não terminar a montagem. **[Essencial]**
 - O usuário deve conseguir tentar de novo depois da falha. **[Essencial]**
 - O sistema deve recusar um vídeo incompleto do motor, sem marcá-lo como pronto. **[Essencial]**
-- O sistema deve enviar ao Pexels só os termos de busca. **[Essencial]**
+- O sistema deve buscar no Coverr a cena que o Pixabay não tiver. **[Essencial]**
+- O sistema deve mostrar o crédito a publicar quando o vídeo tiver cenas do Coverr. **[Essencial]**
+- O sistema deve enviar ao Pixabay e ao Coverr só os termos de busca. **[Essencial]**
 - O sistema deve informar, na etapa atual, que as cenas estão sendo buscadas e montadas. **[Não essencial]**

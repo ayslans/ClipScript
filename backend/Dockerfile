@@ -21,4 +21,6 @@ RUN --mount=type=cache,target=/root/.cache/pip python3 -m venv /opt/venv \
 USER node
 WORKDIR /app
 COPY --chown=node:node . .
+# O volume de cenas herda daqui o dono.
+RUN mkdir -p scenes
 ENTRYPOINT ["/opt/venv/bin/python", "-m", "app.cli"]

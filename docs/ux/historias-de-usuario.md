@@ -2,7 +2,7 @@
 
 Perfis, funcionalidades e títulos seguem o [levantamento de requisitos](levantamento-de-requisitos.md). Os critérios de aceitação estão na [classificação de funcionalidades](classificacao-de-funcionalidades.md) e os códigos RF, nos [requisitos funcionais](requisitos-funcionais.md).
 
-Os benefícios descritos são uma leitura do produto (hipótese a validar). As histórias HU15, HU16 e HU17 são sugestões e ainda não existem no ClipScript (hipótese a validar). A HU21 está implementada no código, ainda sem prova com um vídeo completo e o Pexels.
+Os benefícios descritos são uma leitura do produto (hipótese a validar). As histórias HU15, HU16 e HU17 são sugestões e ainda não existem no ClipScript (hipótese a validar). A HU21 está implementada no código, ainda sem prova com um vídeo completo.
 
 ## 1. Funcionalidade: Preparação do ambiente e da voz
 
@@ -146,6 +146,6 @@ Como Operador da instalação, quero que a API e o Swagger exijam login, para qu
 
 ### HU21: Ver cenas reais que acompanham a fala
 **Perfil:** Criador de conteúdo  
-**Requisitos:** RF04, RF78, RF79, RF80, RF81
+**Requisitos:** RF04, RF78, RF79, RF80, RF81, RF82, RF83
 
 Como Criador de conteúdo, quero ver cenas reais que acompanham a fala, para publicar vídeos que mostrem o assunto de cada trecho.
