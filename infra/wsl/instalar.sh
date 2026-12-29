@@ -4,6 +4,9 @@ set -euo pipefail
 [ "$(id -u)" = 0 ] || { echo "Execute com sudo." >&2; exit 1; }
 [ $# = 1 ] || { echo "Informe a pasta do Windows: sudo $0 'G:\\Meu Drive\\CSPrompts'" >&2; exit 1; }
 
+# O terminal da WSL não vê as montagens do systemd, que são as que o Docker usa.
+in_system() { nsenter --target 1 --mount -- "$@"; }
+
 printf '%s\n' "$1" > /etc/clipscript-drive
 install -D -m 755 "$(dirname "$0")/montar-drive.sh" /usr/local/lib/clipscript/montar-drive.sh
 
@@ -34,13 +37,13 @@ WantedBy=timers.target
 UNIT
 
 # Sem isto, a pasta de uma instalação anterior continuaria montada.
-if mountpoint -q /mnt/clipscript/drive; then umount -l /mnt/clipscript/drive; fi
+if in_system mountpoint -q /mnt/clipscript/drive; then in_system umount -l /mnt/clipscript/drive; fi
 
 systemctl daemon-reload
 systemctl enable clipscript-drive.service
 systemctl enable --now clipscript-drive.timer
 systemctl start clipscript-drive.service
 
-mountpoint -q /mnt/clipscript/drive || { echo "A pasta não foi montada. Veja: journalctl -u clipscript-drive" >&2; exit 1; }
+in_system mountpoint -q /mnt/clipscript/drive || { echo "A pasta não foi montada. Veja: journalctl -u clipscript-drive" >&2; exit 1; }
 echo "Pasta montada em /mnt/clipscript/drive:"
-ls /mnt/clipscript/drive
+in_system ls /mnt/clipscript/drive
