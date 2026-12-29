@@ -33,7 +33,7 @@ def fake_motor(monkeypatch, states, *, created=None, download=None, deleted=None
             raise state
         if isinstance(state, httpx.Response):
             return state
-        data = {"task_id": "t1", "state": state, "subtitle_path": "/tasks/t1/subtitle.srt", **task}
+        data = {"task_id": "t1", "state": state, **task}
         return httpx.Response(200, json={"status": 200, "data": data})
 
     # Troca só o transporte: endereço e chave continuam vindo do motor_client real.
@@ -85,12 +85,7 @@ def test_creates_waits_downloads_and_deletes(tmp_path, monkeypatch):
         "match_materials_to_script": True,
         "voice_name": "chatterbox:ab12cd34",
         "bgm_type": "",
-        "subtitle_enabled": True,
-        "subtitle_position": "custom",
-        "custom_position": 72,
-        "font_name": "BeVietnamPro-Bold.ttf",
-        "font_size": 72,
-        "stroke_width": 3,
+        "subtitle_enabled": False,
     }
 
 
@@ -119,12 +114,6 @@ def test_lost_task_is_reported(tmp_path, monkeypatch):
     calls = fake_motor(monkeypatch, [4, httpx.Response(404, json={"status": 404})])
     fails(tmp_path, "foi reiniciado")
     assert methods(calls) == ["POST", "GET", "GET", "DELETE"]
-
-
-def test_video_without_captions_is_rejected(tmp_path, monkeypatch):
-    calls = fake_motor(monkeypatch, [1], subtitle_path="")
-    fails(tmp_path, "legenda")
-    assert methods(calls) == ["POST", "GET", "DELETE"]
 
 
 def test_timeout(tmp_path, monkeypatch):

@@ -61,12 +61,7 @@ def _create_task(client: httpx.Client, job_id: str, script: str, terms: list[str
         "match_materials_to_script": True,
         "voice_name": f"chatterbox:{job_id}",
         "bgm_type": "",
-        "subtitle_enabled": True,
-        "subtitle_position": "custom",
-        "custom_position": 72,
-        "font_name": "BeVietnamPro-Bold.ttf",
-        "font_size": 72,
-        "stroke_width": 3,
+        "subtitle_enabled": False,
     }
     try:
         task_id = _data(client.post("/api/v1/videos", json=body))["task_id"]
@@ -114,9 +109,6 @@ def _check(task: dict[str, Any]) -> None:
                 "Confira a PEXELS_API_KEY ou tente de novo em uma hora."
             )
         raise UserError("O motor de vídeo não conseguiu montar as cenas. Tente de novo.")
-    # O motor dá a tarefa como pronta mesmo quando não consegue criar a legenda.
-    if not task.get("subtitle_path"):
-        raise UserError("O vídeo saiu sem legenda. Tente de novo.")
 
 
 def _download(client: httpx.Client, task_id: str, dst: Path) -> None:
