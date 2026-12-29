@@ -220,9 +220,16 @@ def test_idle_motor_does_not_wait(monkeypatch):
     "failure", [DOWN, httpx.Response(404), httpx.Response(200, json={"data": {}}), httpx.Response(401)]
 )
 def test_motor_off_is_reported_before_the_work(monkeypatch, failure):
-    fake_motor(monkeypatch, [failure] * 5)
+    fake_motor(monkeypatch, [failure] * motor.MAX_START_FAILURES)
     with pytest.raises(UserError, match="não respondeu"):
         motor.wait_until_idle()
+
+
+def test_waits_for_a_motor_that_is_still_starting(monkeypatch):
+    # Ao religar o computador, a API pode subir um minuto antes do motor.
+    calls = fake_motor(monkeypatch, [*[DOWN] * 20, []])
+    motor.wait_until_idle()
+    assert len(calls) == 21
 
 
 def test_endless_task_is_reported(monkeypatch):

@@ -20,6 +20,7 @@ CLIP_SECONDS = 5
 POLL_SECONDS = 3
 MOTOR_TIMEOUT = 3600  # um minuto de vídeo levou 14 minutos
 MAX_POLL_FAILURES = 5
+MAX_START_FAILURES = 40  # dois minutos: ao religar o computador, a API pode subir antes do motor
 MIN_KEY_LENGTH = 32  # a rota que entrega a narração recusa chaves menores
 
 PROCESSING, COMPLETE, FAILED = 4, 1, -1
@@ -90,7 +91,9 @@ def _create_task(client: httpx.Client, job_id: str, script: str, terms: list[str
     return task_id
 
 
-def _poll(client: httpx.Client, path: str, is_done: Callable[[dict[str, Any]], bool]) -> dict[str, Any]:
+def _poll(
+    client: httpx.Client, path: str, is_done: Callable[[dict[str, Any]], bool], max_failures: int
+) -> dict[str, Any]:
     """Consulta até `is_done`, tolerando falhas breves. O 404 volta a quem chamou."""
     deadline = time.monotonic() + MOTOR_TIMEOUT
     failures = 0
@@ -102,7 +105,7 @@ def _poll(client: httpx.Client, path: str, is_done: Callable[[dict[str, Any]], b
             if isinstance(error, httpx.HTTPStatusError) and error.response.status_code == 404:
                 raise
             failures += 1
-            if failures == MAX_POLL_FAILURES:
+            if failures == max_failures:
                 raise _unavailable(error) from None
         else:
             failures = 0
@@ -122,7 +125,7 @@ def _is_finished(task: dict[str, Any]) -> bool:
 def _wait(client: httpx.Client, task_id: str) -> dict[str, Any]:
     """Acompanha a tarefa até o fim."""
     try:
-        return _poll(client, f"/api/v1/tasks/{task_id}", _is_finished)
+        return _poll(client, f"/api/v1/tasks/{task_id}", _is_finished, MAX_POLL_FAILURES)
     except httpx.HTTPStatusError:
         raise UserError("O motor de vídeo foi reiniciado durante a montagem. Tente de novo.") from None
 
@@ -132,7 +135,12 @@ def wait_until_idle() -> None:
     with motor_client() as client:
         try:
             # page_size máximo: por padrão, a lista traz só as 10 tarefas mais antigas.
-            _poll(client, "/api/v1/tasks?page_size=1000", lambda data: all(map(_is_finished, data["tasks"])))
+            _poll(
+                client,
+                "/api/v1/tasks?page_size=1000",
+                lambda data: all(map(_is_finished, data["tasks"])),
+                MAX_START_FAILURES,
+            )
         except httpx.HTTPStatusError as error:
             raise _unavailable(error) from None
 
