@@ -100,7 +100,7 @@ flowchart LR
 | Início ou cenas | "O motor de vídeo não respondeu. Confira se o contêiner "motor" está ligado." | Pedir ao Operador da instalação que confira o motor e tentar de novo. |
 | Cenas | "Não foi possível buscar as cenas no Pexels. Confira a PEXELS_API_KEY ou tente de novo em uma hora." | Conferir a chave e o limite de buscas na conta do Pexels. |
 | Cenas | "O motor de vídeo não recebeu a narração. Confira a MOTOR_KEY." | Pedir ao Operador da instalação que confira a chave. |
-| Cenas | "O motor de vídeo foi reiniciado durante a montagem.", "O motor de vídeo passou de 30 minutos.", "O motor de vídeo não conseguiu montar as cenas." ou "O vídeo saiu incompleto.", seguidos de "Tente de novo." | Tentar de novo. |
+| Cenas | "O motor de vídeo foi reiniciado durante a montagem.", "O motor de vídeo passou de 1 hora.", "O motor de vídeo não conseguiu montar as cenas." ou "O vídeo saiu incompleto.", seguidos de "Tente de novo." | Tentar de novo. |
 | Qualquer etapa | "O servidor foi interrompido. Tente de novo." | Tentar de novo com o servidor ativo. Os vídeos que estavam na fila continuam sozinhos. |
 | Qualquer etapa | "Erro interno. O detalhe está no log do servidor." | Pedir ao Operador da instalação que consulte o registro. |
 

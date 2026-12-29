@@ -18,7 +18,7 @@ logger = logging.getLogger("uvicorn.error")
 
 CLIP_SECONDS = 5
 POLL_SECONDS = 3
-MOTOR_TIMEOUT = 1800
+MOTOR_TIMEOUT = 3600  # um minuto de vídeo levou 14 minutos
 MAX_POLL_FAILURES = 5
 MIN_KEY_LENGTH = 32  # a rota que entrega a narração recusa chaves menores
 
@@ -109,7 +109,7 @@ def _poll(client: httpx.Client, path: str, is_done: Callable[[dict[str, Any]], b
             if done:
                 return data
         if time.monotonic() > deadline:
-            raise UserError("O motor de vídeo passou de 30 minutos. Tente de novo.")
+            raise UserError("O motor de vídeo passou de 1 hora. Tente de novo.")
         time.sleep(POLL_SECONDS)
 
 

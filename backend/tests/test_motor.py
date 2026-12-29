@@ -229,7 +229,7 @@ def test_endless_task_is_reported(monkeypatch):
     fake_motor(monkeypatch, itertools.repeat([4]))
     clock = itertools.count(step=1000)
     monkeypatch.setattr(motor.time, "monotonic", lambda: next(clock))
-    with pytest.raises(UserError, match="30 minutos"):
+    with pytest.raises(UserError, match="passou de 1 hora"):
         motor.wait_until_idle()
 
 
@@ -237,7 +237,8 @@ def test_timeout(tmp_path, monkeypatch):
     calls = fake_motor(monkeypatch, itertools.repeat(4))
     clock = itertools.count(step=1000)
     monkeypatch.setattr(motor.time, "monotonic", lambda: next(clock))
-    fails(tmp_path, "30 minutos")
+    fails(tmp_path, "passou de 1 hora")
+    assert methods(calls).count("GET") == 4  # uma consulta a cada 1000 s
     assert methods(calls)[-1] == "DELETE"
 
 
