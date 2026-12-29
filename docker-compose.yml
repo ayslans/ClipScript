@@ -9,20 +9,28 @@ services:
     # O modelo medium e o de voz juntos ficam perto do limite de memória.
     environment:
       WHISPER_MODEL: small
+      DRIVE_FOLDER: /drive/drive
     # Sem login: a porta fica acessível só nesta máquina.
     ports: ["127.0.0.1:8000:8000"]
+    restart: unless-stopped
     mem_limit: 3500m
     shm_size: 1g
     volumes:
       - clipscript-models:/models
       - ./backend/jobs:/app/jobs
       - ./backend/voices:/app/voices
+      # Montada por infra/wsl/instalar.sh. Com rslave, o contêiner percebe a pasta montada depois dele.
+      - type: bind
+        source: /mnt/clipscript
+        target: /drive
+        bind: { propagation: rslave, create_host_path: false }
 
   web:
     build: frontend
     image: clipscript-web
     ports: ["127.0.0.1:3000:3000"]
     depends_on: [api]
+    restart: unless-stopped
 
 volumes:
   clipscript-models:
