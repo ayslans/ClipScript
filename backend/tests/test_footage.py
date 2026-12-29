@@ -4,8 +4,7 @@ import subprocess
 from pathlib import Path
 
 import pytest
-from fastapi.testclient import TestClient
-from helpers import bearer, fake_footage, wait_for
+from helpers import fake_footage, open_client, wait_for
 
 from app.agent import graph, llm, schemas
 from app.agent.nodes import footage
@@ -18,7 +17,6 @@ from app.agent.nodes.footage import (
 from app.agent.tools import voice, whisper
 from app.agent.tools.ffmpeg import inspect_media_impl
 from app.core.errors import UserError
-from app.main import create_app
 
 SCRIPT = "Estude com calma e descanse bem."
 DURATION = 4.5
@@ -256,7 +254,7 @@ def test_weekly_retry_goes_through_the_motor(root, monkeypatch, tmp_path_factory
     job |= {"step": "render", "created_at": "2026-12-29T00:00:00+00:00"}
     (failed / "job.json").write_text(json.dumps(job), encoding="utf-8")
     received = fake_footage(monkeypatch, DURATION)
-    with TestClient(create_app(root), base_url="http://localhost", headers=bearer()) as client:
+    with open_client(root) as client:
         assert client.get("/api/jobs/ab12cd34").json()["step"] == "render"
         again = client.put("/api/jobs/ab12cd34/retry").json()
         done = wait_for(client, again["id"], "completed", "failed", seconds=60)

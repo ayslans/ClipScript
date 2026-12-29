@@ -1,10 +1,7 @@
 import json
 
 import pytest
-from fastapi.testclient import TestClient
-from helpers import SECRET, bearer
-
-from app.main import create_app
+from helpers import SECRET, open_client
 
 
 @pytest.fixture
@@ -25,5 +22,5 @@ def root(tmp_path, monkeypatch):
 
 @pytest.fixture
 def client(root):
-    with TestClient(create_app(root), base_url="http://localhost", headers=bearer()) as test_client:
+    with open_client(root) as test_client:
         yield test_client

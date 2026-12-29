@@ -1,11 +1,14 @@
 import subprocess
 import time
+from contextlib import contextmanager
 from pathlib import Path
 
 import jwt
+from fastapi.testclient import TestClient
 
 from app.agent import runner
 from app.agent.nodes import footage
+from app.main import create_app
 from app.services import job_queue
 
 URL = "https://youtu.be/abc"
@@ -16,6 +19,16 @@ def bearer(secret=SECRET, algorithm="HS256", **claims):
     payload = {"sub": "ana", "exp": int(time.time()) + 60, **claims}
     payload = {name: value for name, value in payload.items() if value is not None}
     return {"Authorization": f"Bearer {jwt.encode(payload, secret, algorithm=algorithm)}"}
+
+
+@contextmanager
+def open_client(root):
+    with TestClient(create_app(root), base_url="http://localhost", headers=bearer()) as client:
+        try:
+            yield client
+        finally:
+            # Um job em curso depois do monkeypatch chamaria o run_job verdadeiro e baixaria modelos.
+            client.app.state.queue.shutdown(wait=True)
 
 
 def fake_run(monkeypatch, body=lambda job_dir, on_step: None):

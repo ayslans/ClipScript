@@ -1,12 +1,11 @@
 import json
 import threading
+import time
 
 import pytest
-from fastapi.testclient import TestClient
-from helpers import URL, bearer, fake_run, wait_for
+from helpers import URL, fake_run, open_client, wait_for
 
 from app.core.errors import UserError
-from app.main import create_app
 
 
 def test_voice(client, root):
@@ -79,6 +78,22 @@ def test_queue_reuses_active_url_and_runs_one_at_a_time(client, monkeypatch):
     assert calls == [URL, "https://youtu.be/outro"]
 
 
+def test_client_ends_only_after_the_running_job(root, monkeypatch):
+    started, finished = threading.Event(), threading.Event()
+
+    def body(job_dir, on_step):
+        started.set()
+        time.sleep(0.3)
+        finished.set()
+
+    fake_run(monkeypatch, body)
+    with open_client(root) as client:
+        client.post("/api/jobs", json={"url": URL})
+        assert started.wait(5)
+    # Depois daqui o monkeypatch é desfeito, e a fila chamaria o run_job verdadeiro.
+    assert finished.is_set()
+
+
 def test_restart_marks_interrupted(root):
     job_dir = root / "jobs" / "ab12cd34"
     job_dir.mkdir(parents=True)
@@ -87,7 +102,7 @@ def test_restart_marks_interrupted(root):
     (job_dir / "job.json").write_text(
         json.dumps({**job, "created_at": "2026-12-29T00:00:00+00:00"}), encoding="utf-8"
     )
-    with TestClient(create_app(root), base_url="http://localhost", headers=bearer()) as client:
+    with open_client(root) as client:
         jobs = client.get("/api/jobs").json()
     assert len(jobs) == 1 and jobs[0]["status"] == "failed" and "interrompido" in jobs[0]["error"]
 
