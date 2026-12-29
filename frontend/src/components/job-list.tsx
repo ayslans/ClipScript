@@ -3,10 +3,10 @@
 import { CheckCircleIcon, ClockIcon, type Icon, WarningCircleIcon, WaveformIcon } from "@phosphor-icons/react"
 
 import { Badge } from "@/components/ui/badge"
-import { type Job, shortLink } from "@/lib/api"
+import { type Job, sourceLabel } from "@/lib/api"
 import { useJobs } from "@/hooks/queries"
 import { useSelection } from "@/stores/selection"
-import { cn } from "@/lib/utils"
+import { cn, formatDate } from "@/lib/utils"
 
 const STATUS: Record<Job["status"], { label: string; icon: Icon; className: string }> = {
   queued: { label: "Na fila", icon: ClockIcon, className: "bg-secondary text-secondary-foreground" },
@@ -14,9 +14,6 @@ const STATUS: Record<Job["status"], { label: string; icon: Icon; className: stri
   completed: { label: "Pronto", icon: CheckCircleIcon, className: "bg-success text-white" },
   failed: { label: "Falhou", icon: WarningCircleIcon, className: "bg-destructive text-white" },
 }
-
-const formatDate = (value: string) =>
-  new Date(value).toLocaleString("pt-BR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
 
 export function JobList({ selectedId }: { selectedId: string | null }) {
   const { data: jobs, isError } = useJobs()
@@ -33,7 +30,7 @@ export function JobList({ selectedId }: { selectedId: string | null }) {
         </p>
       )}
       {jobs?.length === 0 && (
-        <p className="text-muted-foreground">Nenhum vídeo ainda. Cole um link acima para criar o primeiro.</p>
+        <p className="text-muted-foreground">Nenhum vídeo ainda. Escolha os roteiros da semana ou cole um link acima.</p>
       )}
       <ul className="flex flex-col">
         {jobs?.map((job) => {
@@ -51,7 +48,7 @@ export function JobList({ selectedId }: { selectedId: string | null }) {
                 )}
               >
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{shortLink(job.url)}</span>
+                  <span className="block truncate font-medium">{sourceLabel(job)}</span>
                   <span className="text-sm text-muted-foreground">{formatDate(job.created_at)}</span>
                 </span>
                 <Badge className={cn("h-6", className)}>

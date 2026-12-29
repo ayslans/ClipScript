@@ -1,6 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 
-import { createJob, getJob, getVoice, isActive, listJobs } from "@/lib/api"
+import {
+  createJob,
+  createWeek,
+  getJob,
+  getVoice,
+  getWeek,
+  isActive,
+  type Job,
+  listJobs,
+  retrySlot,
+  saveToFolder,
+} from "@/lib/api"
 import { useSelection } from "@/stores/selection"
 
 const POLL_MS = 2000
@@ -29,11 +40,38 @@ export const useJob = (id: string) =>
       state.status === "error" || (state.data && isActive(state.data)) ? POLL_MS : false,
   })
 
-export function useCreateJob() {
+export const useWeek = () => useQuery({ queryKey: ["week"], queryFn: getWeek, refetchInterval: IDLE_POLL_MS })
+
+export function useCreateWeek() {
   const client = useQueryClient()
   const select = useSelection((state) => state.select)
   return useMutation({
-    mutationFn: createJob,
+    mutationFn: createWeek,
+    onSuccess: ([first]) => {
+      select(first.id)
+      return client.invalidateQueries({ queryKey: ["jobs"] })
+    },
+    // Pode ter falhado porque o arquivo mudou.
+    onError: () => client.invalidateQueries({ queryKey: ["week"] }),
+  })
+}
+
+export function useSaveToFolder() {
+  const client = useQueryClient()
+  return useMutation({
+    mutationFn: saveToFolder,
+    onSuccess: () => client.invalidateQueries({ queryKey: ["jobs"] }),
+  })
+}
+
+export const useCreateJob = () => useStartJob(createJob)
+export const useRetryJob = () => useStartJob((job: Job) => (job.url ? createJob(job.url) : retrySlot(job.slot!)))
+
+function useStartJob<T>(mutationFn: (input: T) => Promise<Job>) {
+  const client = useQueryClient()
+  const select = useSelection((state) => state.select)
+  return useMutation({
+    mutationFn,
     onSuccess: (job) => {
       select(job.id)
       return client.invalidateQueries({ queryKey: ["jobs"] })

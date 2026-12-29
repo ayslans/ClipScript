@@ -1,6 +1,6 @@
 import { z } from "zod"
 
-// Mesma lista de ALLOWED_HOSTS em automator-agent/scripts/download_tools.py.
+// Mesma lista de ALLOWED_HOSTS em backend/app/agent/tools/download.py.
 const ALLOWED_HOSTS = [
   "youtube.com",
   "www.youtube.com",
@@ -28,7 +28,12 @@ export const newJobSchema = z.object({
 
 export const jobSchema = z.object({
   id: z.string(),
-  url: z.string(),
+  url: z.string().nullable(),
+  // Só nos vídeos da semana.
+  title: z.string().nullable(),
+  batch: z.string().nullable(),
+  slot: z.number().nullable(),
+  folder: z.object({ saved_at: z.string().nullable(), error: z.string().nullable() }).nullable(),
   status: z.enum(["queued", "running", "completed", "failed"]),
   step: z.string().nullable(),
   error: z.string().nullable(),
@@ -47,6 +52,14 @@ const noteSchema = z.object({
 })
 
 export const voiceSchema = z.object({ ready: z.boolean(), notes: z.array(noteSchema) })
+
+export const weekSchema = z.object({
+  scripts: z.array(
+    z.object({ key: z.string(), title: z.string(), text: z.string(), problem: z.string().nullable() }),
+  ),
+  required: z.number(),
+  problem: z.string().nullable(),
+})
 
 export type NewJob = z.infer<typeof newJobSchema>
 export type Job = z.infer<typeof jobSchema>
@@ -71,7 +84,17 @@ export const createJob = (url: string) =>
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ url }),
   })
+export const getWeek = () => request("/week", weekSchema)
+export const createWeek = (keys: string[]) =>
+  request("/week", z.array(jobSchema), {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ keys }),
+  })
+export const retrySlot = (slot: number) => request(`/week/${slot}`, jobSchema, { method: "PUT" })
+export const saveToFolder = (id: string) => request(`/jobs/${id}/folder`, jobSchema, { method: "PUT" })
 
 export const isActive = (job: Pick<Job, "status">) => job.status === "queued" || job.status === "running"
 export const videoUrl = (id: string) => `/api/jobs/${id}/video`
 export const shortLink = (url: string) => url.replace(/^https:\/\/(www\.|m\.)?/, "")
+export const sourceLabel = (job: Job) => (job.url ? shortLink(job.url) : `SEMANANEW${job.slot}: ${job.title}`)
