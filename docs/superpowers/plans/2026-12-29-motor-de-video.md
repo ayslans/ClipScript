@@ -54,6 +54,21 @@ Continuam como estão: `scene_renderer.py`, `plan_scenes` e `render`, usados pel
 
 ---
 
+## Resultado do portão da Tarefa 1 (2026-12-29)
+
+A legenda do motor trocou "dois mil e vinte e sete" por "2027" e "sessenta por cento" por "60%". Pela tabela do passo 7, **a legenda passa ao ClipScript**, que já tem o texto do roteiro com o tempo de cada palavra. O restante passou: isolamento, 1080x1920, duração e tela cheia.
+
+Memória com o Whisper do motor: 2063 MiB no motor e 1792 MiB na `api`, só os processos; 2355 e 2713 MiB com cache de disco. A folga é pequena, então o passo 6 da Tarefa 5 entra no plano.
+
+Estas mudanças prevalecem sobre o texto das tarefas:
+
+- **Tarefa 1:** o motor não usa Whisper. Saem `subtitle_provider`, a seção `whisper` e o volume `clipscript-motor`, se nada mais o usar. Memória e tempo são medidos de novo, também com uma narração de cerca de 60 s.
+- **Tarefa 4:** o corpo leva `subtitle_enabled: False`, sem os demais campos de legenda. Saem a conferência de `subtitle_path` e a mensagem "saiu sem legenda".
+- **Tarefa 5:** nova função `burn_captions_impl(video_mp4: str, transcript_json: str, output_mp4: str, duration: float, allowed_root: str = ".", log_path: str | None = None) -> str` em `scene_renderer.py`. Ela desenha a legenda atual, com a palavra falada em destaque e contorno escuro, em quadros transparentes sobrepostos ao vídeo do motor, e copia o áudio. O motor grava em `output/render_raw.mp4`; a legenda, em `output/render_voiced.mp4`. Narração sem palavras é erro antes de chamar o motor.
+- **Review Focus 1** passa a ser: o vídeo não pode ficar pronto sem legenda ou com legenda diferente do roteiro.
+
+---
+
 ### Task 1: Motor em contêiner, com memória e legenda medidas
 
 Portão do plano: as Tarefas 2 a 6 só começam com o resultado do passo 7 registrado.
