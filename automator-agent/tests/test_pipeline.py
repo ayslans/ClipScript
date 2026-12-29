@@ -105,6 +105,7 @@ def test_duration_follows_trimmed_audio(monkeypatch, tmp_path, has_video):
         "job_dir": str(tmp_path),
         "root_dir": str(tmp_path),
         "audio_clean_path": "a.wav",
+        "voice_dir": None,
         "metadata": {"duration": 10.0, "has_video": has_video},
     }
     result = agent_graph.transcribe_node(state)
@@ -201,7 +202,7 @@ def test_missing_source_video_is_rejected(tmp_path):
 
 @pytest.mark.parametrize(("has_video", "expected"), [(True, "storyboard"), (False, "plan_scenes")])
 def test_route_after_transcribe(has_video, expected):
-    assert agent_graph.route_after_transcribe({"metadata": {"has_video": has_video}}) == expected
+    assert agent_graph.route_after_transcribe({"voice_dir": None, "metadata": {"has_video": has_video}}) == expected
 
 
 def plan_state(tmp_path, monkeypatch, words):

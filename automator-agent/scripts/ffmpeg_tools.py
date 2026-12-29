@@ -135,8 +135,9 @@ def extract_clean_audio_impl(
     remove_silence: bool = False,
     allowed_root: str = ".",
     log_path: Optional[str] = None,
+    sample_rate: int = 16000,
 ) -> str:
-    """Extrai WAV mono 16kHz normalizado a -16 LUFS para consumo do Whisper."""
+    """Extrai WAV mono normalizado a -16 LUFS; 16 kHz é a taxa do Whisper."""
     src = validate_safe_path(input_path, allowed_root)
     dst = validate_safe_path(output_wav, allowed_root)
     dst.parent.mkdir(parents=True, exist_ok=True)
@@ -157,7 +158,7 @@ def extract_clean_audio_impl(
             "-i", str(src),
             "-vn",
             "-af", ",".join(filters),
-            "-ar", "16000",
+            "-ar", str(sample_rate),
             "-ac", "1",
             "-c:a", "pcm_s16le",
             str(dst),

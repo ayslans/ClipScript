@@ -1,0 +1,29 @@
+name: clipscript
+
+services:
+  api:
+    build: automator-agent
+    image: clipscript
+    entrypoint: ["/opt/venv/bin/uvicorn", "api:app", "--host", "0.0.0.0", "--port", "8000"]
+    env_file: automator-agent/.env
+    # O modelo medium e o de voz juntos ficam perto do limite de memória.
+    environment:
+      WHISPER_MODEL: small
+    # Sem login: a porta fica acessível só nesta máquina.
+    ports: ["127.0.0.1:8000:8000"]
+    mem_limit: 3500m
+    shm_size: 1g
+    volumes:
+      - clipscript-models:/models
+      - ./automator-agent/jobs:/app/jobs
+      - ./automator-agent/voices:/app/voices
+
+  web:
+    build: web
+    image: clipscript-web
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [api]
+
+volumes:
+  clipscript-models:
+    name: clipscript-models

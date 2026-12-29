@@ -51,16 +51,17 @@
 
 ![Três quadros gerados pelo ClipScript, com ícone, título e legenda][product-screenshot]
 
-O ClipScript recebe um áudio ou um vídeo falado em português, transcreve a fala e entrega um MP4 pronto para publicar. Ele funciona de duas formas:
+O ClipScript recebe um áudio ou um vídeo falado em português, transcreve a fala e entrega um MP4 pronto para publicar. Ele funciona de três formas:
 
 | Entrada | Resultado |
 |---|---|
 | **Áudio** | Vídeo vertical 1080x1920 com fundo em movimento, ícones, títulos e legendas. A IA escolhe os títulos e os ícones; o Python desenha cada quadro. |
 | **Vídeo** | O vídeo original na tela inteira, com legendas e gráficos por cima. A IA escreve a composição em HTML, CSS e GSAP, que é validada antes do render. |
+| **Link de um vídeo de exemplo** | Um vídeo novo sobre o mesmo tema: a IA escreve um roteiro original, e a sua voz clonada faz a narração. |
 
-Nos dois casos, a palavra falada fica em destaque na legenda e a voz recebe um reverb leve.
+Em todos os casos, a palavra falada fica em destaque na legenda e a voz recebe um reverb leve.
 
-A transcrição é feita na sua máquina. O texto transcrito é enviado à API da OpenAI e, em entradas de vídeo, também algumas imagens do resultado.
+A transcrição e a clonagem da voz são feitas na sua máquina. O texto transcrito é enviado à API da OpenAI e, em entradas de vídeo, também algumas imagens do resultado.
 
 <p align="right">(<a href="#readme-top">voltar ao topo</a>)</p>
 
@@ -73,7 +74,7 @@ A transcrição é feita na sua máquina. O texto transcrito é enviado à API d
 * [![Docker][Docker]][Docker-url]
 * [![GSAP][GSAP]][GSAP-url]
 
-Também usa [faster-whisper](https://github.com/SYSTRAN/faster-whisper) na transcrição, [Pillow](https://python-pillow.org/) no desenho dos quadros e [HyperFrames](https://www.npmjs.com/package/hyperframes) nas composições sobre vídeo.
+Também usa [faster-whisper](https://github.com/SYSTRAN/faster-whisper) na transcrição, [Pocket TTS](https://huggingface.co/kyutai/pocket-tts) na voz, [yt-dlp](https://github.com/yt-dlp/yt-dlp) nos links, [FastAPI](https://fastapi.tiangolo.com/) na API, [Next.js](https://nextjs.org/) e [Three.js](https://threejs.org/) na página, [Pillow](https://python-pillow.org/) no desenho dos quadros e [HyperFrames](https://www.npmjs.com/package/hyperframes) nas composições sobre vídeo.
 
 <p align="right">(<a href="#readme-top">voltar ao topo</a>)</p>
 
@@ -81,7 +82,7 @@ Também usa [faster-whisper](https://github.com/SYSTRAN/faster-whisper) na trans
 
 ### Pré-requisitos
 
-* [Docker](https://docs.docker.com/get-started/get-docker/) no Linux ou na WSL. A imagem ocupa cerca de 3 GB e já inclui Python, Node.js, FFmpeg, Chromium e as fontes.
+* [Docker](https://docs.docker.com/get-started/get-docker/) no Linux ou na WSL. A imagem ocupa cerca de 5 GB e já inclui Python, Node.js, FFmpeg, Chromium e as fontes.
 * Uma chave da [API da OpenAI](https://platform.openai.com/api-keys). Cada vídeo gerado consome créditos.
 
 ### Instalação
@@ -98,14 +99,37 @@ Também usa [faster-whisper](https://github.com/SYSTRAN/faster-whisper) na trans
 3. Construa a imagem e crie a pasta de resultados:
    ```sh
    docker build -t clipscript automator-agent
-   mkdir -p automator-agent/jobs
+   mkdir -p automator-agent/jobs automator-agent/voices
    ```
 
-O `.env` e a pasta `jobs/` estão no `.gitignore`. Nunca publique a sua chave.
+O `.env` e as pastas `jobs/` e `voices/` estão no `.gitignore`. Nunca publique a sua chave.
 
 <p align="right">(<a href="#readme-top">voltar ao topo</a>)</p>
 
 ## Uso
+
+### Pela página
+
+1. Aceite os termos do [Pocket TTS](https://huggingface.co/kyutai/pocket-tts), crie um token de leitura no Hugging Face e preencha `HF_TOKEN` no `.env`.
+2. Grave de 10 a 15 segundos de fala contínua, em lugar silencioso, e crie o perfil da sua voz. Basta fazer isso uma vez:
+   ```sh
+   docker run --rm --env-file automator-agent/.env \
+     -v clipscript-models:/models \
+     -v "$PWD/automator-agent/voices:/app/voices" \
+     -v /caminho/da/pasta:/in:ro \
+     clipscript --criar-voz /in/voz.mp3
+   ```
+3. Suba a API e a página:
+   ```sh
+   docker compose up -d --build
+   ```
+4. Abra http://localhost:3000 e cole o link de um vídeo público do YouTube, Instagram ou TikTok, de até 10 minutos.
+
+A página acompanha cada etapa e, no fim, mostra o vídeo e o roteiro. Do exemplo só é aproveitado o tema: nenhuma imagem ou som dele entra no resultado. Use links de acordo com os termos de cada plataforma.
+
+Tudo fica acessível apenas no seu computador, sem login. Não publique as portas na internet.
+
+### Pela linha de comando
 
 Informe a pasta em que está a gravação e o nome do arquivo:
 
@@ -113,17 +137,21 @@ Informe a pasta em que está a gravação e o nome do arquivo:
 docker run --rm --shm-size=1g --env-file automator-agent/.env \
   -v clipscript-models:/models \
   -v "$PWD/automator-agent/jobs:/app/jobs" \
+  -v "$PWD/automator-agent/voices:/app/voices" \
   -v /caminho/da/pasta:/in:ro \
   clipscript /in/voz.mp3
 ```
 
-O vídeo fica em `automator-agent/jobs/<id>/output/output_final.mp4`. A primeira execução demora mais, porque baixa o modelo de transcrição.
+Para narrar com a sua voz, troque a última linha por `clipscript --narrar "https://..."`. O vídeo fica em `automator-agent/jobs/<id>/output/output_final.mp4`. A primeira execução demora mais, porque baixa os modelos.
 
 | Variável do `.env` | Padrão | Função |
 |---|---|---|
 | `OPENAI_API_KEY` | obrigatória | Chave da API da OpenAI |
 | `LLM_MODEL` | `gpt-6.1-terra` | Modelo que planeja as cenas |
+| `HF_TOKEN` | opcional | Token do Hugging Face, só para criar o perfil de voz |
 | `WHISPER_MODEL` | `medium` | Modelo de transcrição; `small` é mais rápido e menos preciso |
+
+Cada frase da narração é conferida e refeita se pular ou repetir trechos. Clone apenas a sua própria voz: o perfil fica em `automator-agent/voices/`, fora do Git.
 
 Para ajustar o resultado:
 
@@ -139,9 +167,11 @@ Depois de alterar um desses arquivos, construa a imagem de novo.
 
 - [x] Vídeo a partir de áudio, desenhado em Python
 - [x] Reverb na voz
+- [x] Narração com a voz clonada
+- [x] Página para criar vídeos a partir de links
 - [ ] Evitar palavras isoladas na segunda linha da legenda
 - [ ] Limitar o tamanho dos títulos e a duração mínima da última cena
-- [ ] Teste automático do fluxo completo
+- [ ] Teste automático do fluxo completo com vídeo de entrada
 
 Veja as [issues abertas](https://github.com/ayslans/ClipScript/issues) para acompanhar sugestões e problemas conhecidos.
 
@@ -187,6 +217,7 @@ Link do projeto: [https://github.com/ayslans/ClipScript](https://github.com/aysl
 ## Agradecimentos
 
 * [Best-README-Template](https://github.com/othneildrew/Best-README-Template), modelo deste README
+* [Pocket TTS](https://huggingface.co/kyutai/pocket-tts), da Kyutai, modelo de voz sob licença CC BY 4.0
 * [Inter](https://rsms.me/inter/), fonte dos textos
 * [Font Awesome](https://fontawesome.com/v4/), ícones
 

@@ -1,6 +1,6 @@
 # ClipScript: instruções para assistentes de código
 
-Pipeline local em Python que recebe um vídeo ou áudio falado, transcreve e renderiza um MP4. Com vídeo, um LLM gera storyboard e composição HyperFrames (HTML/CSS/GSAP), que são validados. Só com áudio, o LLM escolhe títulos e ícones e o Python desenha o vídeo. Protótipo de processo único, sem API, banco, autenticação ou CI.
+Pipeline local em Python que recebe um vídeo ou áudio falado, transcreve e renderiza um MP4. Com vídeo, um LLM gera storyboard e composição HyperFrames (HTML/CSS/GSAP), que são validados. Só com áudio, o LLM escolhe títulos e ícones e o Python desenha o vídeo. Com `--narrar`, a entrada é só um exemplo: o LLM escreve um roteiro original e a voz clonada do usuário o narra. Uma API FastAPI e uma página Next.js fazem isso a partir de um link. Uso local, um job por vez, sem banco, autenticação ou CI.
 
 ## Stack
 
@@ -10,26 +10,39 @@ Pipeline local em Python que recebe um vídeo ou áudio falado, transcreve e ren
 | Orquestração | LangGraph (`StateGraph`), langchain-core (`@tool`) |
 | LLM | langchain-openai (`ChatOpenAI`), saída estruturada com Pydantic v2 |
 | Transcrição | faster-whisper, timestamps por palavra |
+| Voz clonada | Pocket TTS 4.0.1 em CPU (`tokenizers<0.23`); partitura da fala só com NumPy |
+| Links | yt-dlp, só o áudio, com o Node.js da imagem como runtime de JS |
+| API | FastAPI e Uvicorn, um único processo |
+| Frontend | Next.js 16, TypeScript, Tailwind 4, shadcn/ui (Base UI), React Hook Form, Zod, TanStack Query, Zustand, Three.js, Phosphor |
 | Mídia | binários `ffmpeg` e `ffprobe` no PATH |
 | Composição e render | CLI `hyperframes` 0.10.80 via `npx` (versão fixa em `HYPERFRAMES_PACKAGE`), Node.js >= 22.19 |
 | Render só de áudio | Pillow para os quadros, FFmpeg por stdin; fontes Inter e Font Awesome 4.7 |
 | Persistência | arquivos em `jobs/{job_id}/`, sem banco |
 
-Variáveis de ambiente (`.env`, lido por `load_dotenv`): `OPENAI_API_KEY` (obrigatória), `LLM_MODEL` (`gpt-6.1-terra`; o `gpt-4o` não passou na revisão visual), `WHISPER_MODEL` (`medium`), `WHISPER_DEVICE` (`auto`), `WHISPER_COMPUTE_TYPE` (`float16` em `cuda`, senão `int8`).
+Variáveis de ambiente (`.env`, lido por `load_dotenv`): `OPENAI_API_KEY` (obrigatória), `LLM_MODEL` (`gpt-6.1-terra`; o `gpt-4o` não passou na revisão visual), `WHISPER_MODEL` (`medium`), `WHISPER_DEVICE` (`auto`), `WHISPER_COMPUTE_TYPE` (`float16` em `cuda`, senão `int8`), `HF_TOKEN` (só para `--criar-voz`; exige aceitar os termos de `kyutai/pocket-tts`).
 
 ## Mapa de arquivos
 
 | Caminho | Papel |
 |---|---|
 | `automator-agent/agent_graph.py` | Schemas do LLM, `PipelineState`, nós, roteamento, montagem do grafo e ponto de entrada |
+| `automator-agent/api.py` | Endpoints, fila de um job por vez e `job.json` |
+| `automator-agent/scripts/download_tools.py` | Valida o link (`ALLOWED_HOSTS`) e baixa o áudio do exemplo |
+| `automator-agent/scripts/errors.py` | `UserError`: a única exceção cuja mensagem aparece na página |
 | `automator-agent/scripts/ffmpeg_tools.py` | Adaptador FFmpeg/FFprobe: inspeção, WAV 16 kHz mono, inclusão da voz, ducking. Define `validate_safe_path`, usado por todos os adaptadores |
 | `automator-agent/scripts/whisper_tools.py` | Adaptador faster-whisper; grava `transcript.json`; modelo em cache por `lru_cache` |
+| `automator-agent/scripts/score_tools.py` | Partitura da fala: nota, duração e intensidade de cada palavra |
+| `automator-agent/scripts/voice_tools.py` | Perfil de voz e narração com Pocket TTS |
 | `automator-agent/scripts/hyperframes_tools.py` | Adaptador do CLI: `lint`, `check`, `snapshot`, `render` |
 | `automator-agent/scripts/python_render_tools.py` | Vídeo de entrada só de áudio: tempo das cenas e legendas, layout, desenho dos quadros e envio ao FFmpeg. `ICONS` é o vocabulário de ícones do LLM |
 | `automator-agent/config/DESIGN.md` | Guia visual das entradas com vídeo, enviado inteiro ao LLM; valores iniciais neutros |
 | `automator-agent/tests/test_pipeline.py` | Testes unitários e de integração com FFmpeg |
 | `automator-agent/tests/test_python_render.py` | Testes do render em Python; exigem as fontes do contêiner |
+| `automator-agent/tests/test_voice.py` | Testes de partitura, voz e narração; exigem as dependências do contêiner |
+| `automator-agent/voices/default/` | Perfil da voz do usuário: `timbre.safetensors`, `partitura.json` e a gravação. Dado biométrico, fora do Git e da imagem |
 | `automator-agent/jobs/` | Artefatos por execução, inclusive `scenes/`, a composição gerada pelo LLM e sobrescrita a cada tentativa |
+| `web/` | Página: `lib/api.ts` (contratos Zod e chamadas), `lib/queries.ts` (TanStack Query), `lib/store.ts` (job selecionado), `components/` |
+| `docker-compose.yml` | Sobe `api` e `web`, com portas só em `127.0.0.1` |
 | `automator-agent/Dockerfile` | Imagem com Python, Node.js, FFmpeg e Chromium, sem root |
 | `automator-agent/requirements.txt` | Dependências com versão mínima, sem lockfile |
 
@@ -56,6 +69,19 @@ Entrada só de áudio, com uma única chamada ao LLM e sem `validate`:
   -> transcribe -> plan_scenes  LLM -> ScenePlan -> intermediate/storyboard.json
                 -> render       render_scenes (1080x1920, 30 fps) -> voz limpa -> output/output_final.mp4
 ```
+
+Com `--narrar` ou pela API (`voice_dir` no estado), o vídeo de exemplo só fornece o tema:
+
+```
+  link -> download (yt-dlp) -> jobs/{id}/input/input.*
+  -> transcribe -> write_script  LLM -> NarrationScript -> intermediate/roteiro.txt
+                -> narrate       Pocket TTS -> intermediate/narracao.{wav,json} e partitura.json
+                -> plan_scenes -> render, como na entrada só de áudio
+```
+
+`narrate` fala frase por frase: gerar o roteiro inteiro de uma vez pulava trechos. Cada frase é transcrita e refeita até `NARRATION_TAKES` vezes; vale a primeira com semelhança `GOOD_TAKE` ou, no fim, a melhor acima de `ACCEPTABLE_TAKE`. Depois, a mediana do tom não pode se afastar mais de `MAX_PITCH_SHIFT` semitons da partitura da voz.
+
+API: `GET /api/voice`, `POST /api/jobs` (`{url}`), `GET /api/jobs`, `GET /api/jobs/{id}` e `GET /api/jobs/{id}/video` (`?download=1`). `POST` devolve o job existente se o mesmo link ainda estiver ativo. Ao subir, jobs `queued` ou `running` viram `failed`. O navegador só fala com a página, que repassa `/api/*` por *rewrite*; o destino (`API_URL`) é fixado no build da imagem `web`.
 
 As legendas saem dos tempos do Whisper, sem LLM. Em `render_scenes`, layout e cores são constantes do módulo.
 
@@ -90,7 +116,11 @@ docker run --rm --shm-size=1g --env-file automator-agent/.env \
   -v /caminho/da/pasta:/in:ro clipscript /in/video.mp4
 ```
 
-O volume `clipscript-models` guarda o modelo do Whisper entre execuções. Ao mudar `HYPERFRAMES_PACKAGE`, mude também a versão no `Dockerfile`.
+API e página juntas: `docker compose up -d --build`, em http://localhost:3000. Checagens do frontend, em `web/` com Node.js 24: `npm ci`, `npm test`, `npm run lint` e `npm run build` (inclui os tipos).
+
+Para narrar, monte também `-v "$PWD/automator-agent/voices:/app/voices"` e acrescente `--criar-voz` (uma vez) ou `--narrar`.
+
+O volume `clipscript-models` guarda os modelos do Whisper e do Pocket TTS entre execuções. Ao mudar `HYPERFRAMES_PACKAGE`, mude também a versão no `Dockerfile`.
 
 Os testes de render são pulados sem `ffmpeg`, e os de `test_python_render.py` exigem `fonts-inter` e `fonts-font-awesome`. A execução da aplicação exige `OPENAI_API_KEY` (e, fora do contêiner, `ffmpeg` e Node.js) e consome créditos do LLM: peça autorização antes.
 
@@ -100,6 +130,7 @@ Os testes de render são pulados sem `ffmpeg`, e os de `test_python_render.py` e
 - Nunca chame `subprocess`, FFmpeg, Whisper ou `npx` em um nó. Crie ou estenda um adaptador.
 - Em cada adaptador, ponha a lógica em `*_impl` e deixe o `@tool` apenas com schema e delegação.
 - Um nó tem uma responsabilidade, lê o estado e **retorna um dict parcial**. Nunca altere `state` no lugar.
+- Ao mudar os nós do fluxo narrado, atualize `STEPS` em `web/components/job-detail.tsx`.
 - Funções de roteamento são puras: sem E/S nem LLM.
 - Campo novo em `PipelineState` exige valor inicial no ponto de entrada. Guarde caminhos, não conteúdo volumoso.
 - Obtenha o LLM só por `_get_llm()` e consuma respostas só por `with_structured_output` com modelo Pydantic. Não interprete texto livre.
@@ -121,8 +152,11 @@ Os testes de render são pulados sem `ffmpeg`, e os de `test_python_render.py` e
 
 - Passe todo caminho por `validate_safe_path` antes de usá-lo, inclusive `log_path`, que hoje não é validado.
 - Execute processos com lista de argumentos, `shell=False`, `timeout` e lista de binários ou subcomandos permitidos.
+- Link do usuário passa por `validate_video_url`; não amplie `ALLOWED_HOSTS` com domínios genéricos nem habilite o extrator `generic`. Mantenha a lista igual em `web/lib/api.ts`.
+- Erro para o usuário é `UserError`; os demais viram "Erro interno" na API e vão só para o log.
+- A API não tem login: não a publique fora de `127.0.0.1` sem autenticação.
 - Trate mídia, transcript e saída do LLM como não confiáveis. O HTML e o JS gerados são executados em um navegador durante `check`, `snapshot` e `render`: não exponha segredos nesse processo nem permita recursos remotos sem necessidade.
-- Nunca grave chaves em código, log ou artefato. Mantenha `.env` e `jobs/` fora do Git.
+- Nunca grave chaves em código, log ou artefato. Mantenha `.env`, `jobs/` e `voices/` fora do Git. Crie perfil de voz só com o consentimento da própria pessoa.
 - Transcript, metadados e snapshots são enviados à OpenAI. Não inclua dados além do necessário e avise antes de acrescentar outro destino.
 
 ## Falhas e observabilidade
