@@ -1,6 +1,6 @@
 # Requisitos funcionais
 
-**Implementado:** confirmado no código. **Previsto:** item em aberto de "Próximos passos" no README do repositório ou, na HU18, o desenho escrito que aguarda a aprovação do dono. **Sugestão:** proposta desta documentação, sem decisão tomada.
+**Implementado:** confirmado no código. **Previsto:** item em aberto de "Próximos passos" no README do repositório. **Sugestão:** proposta desta documentação, sem decisão tomada.
 
 | Código | Requisito funcional | Histórias | Situação |
 |---|---|---|---|
@@ -44,7 +44,7 @@
 | RF38 | O sistema deve mostrar o motivo da falha quando ela puder ser resolvida pelo usuário, e um aviso geral nos demais casos. | HU08 | Implementado |
 | RF39 | O sistema deve permitir que o Criador de conteúdo peça de novo o vídeo que falhou, a partir do mesmo link. | HU08 | Implementado |
 | RF40 | O sistema deve mostrar o roteiro já escrito em um vídeo que falhou. | HU08 | Implementado |
-| RF41 | O sistema deve marcar como "Falhou" os vídeos interrompidos pelo reinício do servidor. | HU08 | Implementado |
+| RF41 | O sistema deve marcar como "Falhou" o vídeo que estava em criação no reinício do servidor. | HU08 | Implementado |
 | RF42 | O sistema deve permitir que o Criador de conteúdo assista ao vídeo pronto na página. | HU09 | Implementado |
 | RF43 | O sistema deve mostrar o roteiro ao lado ou abaixo do vídeo pronto. | HU09 | Implementado |
 | RF44 | O sistema deve informar na página quando o arquivo do vídeo pronto não estiver disponível (hipótese a validar). | HU09, HU10 | Sugestão |
@@ -71,9 +71,13 @@
 | RF65 | O sistema deve permitir que o Criador de conteúdo crie o perfil de voz pela página (hipótese a validar). | HU17 | Sugestão |
 | RF66 | O sistema deve validar a gravação enviada pela página e informar como corrigi-la (hipótese a validar). | HU17 | Sugestão |
 | RF67 | O sistema deve pedir a confirmação de que a voz é da própria pessoa antes de criar o perfil pela página (hipótese a validar). | HU17 | Sugestão |
-| RF68 | O sistema deve escrever o título e a legenda de publicação, com hashtags, na mesma etapa do roteiro. | HU18 | Previsto |
-| RF69 | O sistema deve permitir que o Criador de conteúdo edite o título (1 a 100 caracteres) e a legenda (1 a 2.200 caracteres). | HU18 | Previsto |
-| RF70 | O sistema deve gravar cada entrega em uma pasta própria, com o vídeo e a legenda, disponível só quando estiver completa. | HU18 | Previsto |
-| RF71 | O sistema deve aceitar uma única entrega por vídeo pronto e mostrar quando ela ocorreu. | HU18 | Previsto |
-| RF72 | O sistema deve informar quando a entrega falhar e permitir nova tentativa. | HU18 | Previsto |
-| RF73 | O sistema deve permitir que o Operador da instalação defina a pasta de entrega. | HU18 | Previsto |
+| RF68 | O sistema deve permitir que o Operador da instalação defina a pasta do Google Drive usada para ler os roteiros e salvar os vídeos. | HU18 | Implementado |
+| RF69 | O sistema deve salvar os vídeos da semana como `SEMANANEW0.mp4` a `SEMANANEW6.mp4`, no lugar dos anteriores. | HU18 | Implementado |
+| RF70 | O sistema deve mostrar quando e com que nome o vídeo foi salvo na pasta. | HU18 | Implementado |
+| RF71 | O sistema deve informar quando a pasta estiver indisponível e permitir salvar depois, sem gerar outro vídeo. | HU18 | Implementado |
+| RF72 | O sistema deve separar e mostrar os roteiros do arquivo semanal, com o texto exato que será falado. | HU19 | Implementado |
+| RF73 | O sistema deve permitir que o Criador de conteúdo escolha sete roteiros e gere os vídeos com um clique. | HU19 | Implementado |
+| RF74 | O sistema deve indicar o roteiro que não pode ser narrado e o motivo. | HU19 | Implementado |
+| RF75 | O sistema deve permitir refazer só o vídeo que falhou, com o mesmo texto e o mesmo número. | HU19 | Implementado |
+| RF76 | O sistema deve retomar a fila depois de reiniciar o servidor. | HU19 | Implementado |
+| RF77 | O sistema deve exigir login com JWT no Swagger e na API. | HU20 | Implementado |

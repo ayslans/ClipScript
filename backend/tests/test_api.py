@@ -1,57 +1,12 @@
 import json
 import threading
-import time
 
 import pytest
 from fastapi.testclient import TestClient
+from helpers import URL, bearer, fake_run, wait_for
 
 from app.core.errors import UserError
 from app.main import create_app
-from app.services import job_queue
-
-URL = "https://youtu.be/abc"
-
-
-@pytest.fixture
-def root(tmp_path, monkeypatch):
-    monkeypatch.setenv("OPENAI_API_KEY", "teste")
-    voice = tmp_path / "voices" / "default"
-    voice.mkdir(parents=True)
-    (voice / "timbre.safetensors").touch()
-    note = {"word": "oi", "start": 0, "end": 1, "note": "Dó3", "midi": 48.0, "loudness_db": -20.0}
-    (voice / "partitura.json").write_text(json.dumps({"median_midi": 48.0, "notes": [note]}), encoding="utf-8")
-    return tmp_path
-
-
-@pytest.fixture
-def client(root):
-    with TestClient(create_app(root), base_url="http://localhost") as test_client:
-        yield test_client
-
-
-def fake_run(monkeypatch, body=lambda job_dir, on_step: None):
-    calls = []
-
-    def run_job(root, job_id, source, voice_dir, on_step):
-        calls.append(source)
-        job_dir = root / "jobs" / job_id
-        body(job_dir, on_step)
-        for name, content in (("intermediate/roteiro.txt", "Meu roteiro."), ("output/output_final.mp4", "0123456789abc")):
-            (job_dir / name).parent.mkdir(exist_ok=True)
-            (job_dir / name).write_text(content, encoding="utf-8")
-
-    monkeypatch.setattr(job_queue, "run_job", run_job)
-    return calls
-
-
-def wait_for(client, job_id, *statuses):
-    deadline = time.monotonic() + 5
-    while time.monotonic() < deadline:
-        job = client.get(f"/api/jobs/{job_id}").json()
-        if job["status"] in statuses:
-            return job
-        time.sleep(0.01)
-    raise AssertionError(f"job parado em {job}")
 
 
 def test_voice(client, root):
@@ -112,7 +67,7 @@ def test_restart_marks_interrupted(root):
     (job_dir / "job.json").write_text(
         json.dumps({**job, "created_at": "2026-12-29T00:00:00+00:00"}), encoding="utf-8"
     )
-    with TestClient(create_app(root), base_url="http://localhost") as client:
+    with TestClient(create_app(root), base_url="http://localhost", headers=bearer()) as client:
         jobs = client.get("/api/jobs").json()
     assert len(jobs) == 1 and jobs[0]["status"] == "failed" and "interrompido" in jobs[0]["error"]
 

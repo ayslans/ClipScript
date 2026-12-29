@@ -51,13 +51,14 @@
 
 ![Três quadros gerados pelo ClipScript, com ícone, título e legenda][product-screenshot]
 
-O ClipScript recebe um áudio ou um vídeo falado em português, transcreve a fala e entrega um MP4 pronto para publicar. Ele funciona de três formas:
+O ClipScript recebe um áudio ou um vídeo falado em português, transcreve a fala e entrega um MP4 pronto para publicar. Ele funciona de quatro formas:
 
 | Entrada | Resultado |
 |---|---|
 | **Áudio** | Vídeo vertical 1080x1920 com fundo em movimento, ícones, títulos e legendas. A IA escolhe os títulos e os ícones; o Python desenha cada quadro. |
 | **Vídeo** | O vídeo original na tela inteira, com legendas e gráficos por cima. A IA escreve a composição em HTML, CSS e GSAP, que é validada antes do render. |
 | **Link de um vídeo de exemplo** | Um vídeo novo sobre o mesmo tema: a IA escreve um roteiro original, e a sua voz clonada faz a narração. |
+| **Roteiros da semana** | Sete vídeos narrados com a sua voz, com o texto exato de um arquivo da sua pasta do Google Drive, salvos na mesma pasta. |
 
 Em todos os casos, a palavra falada fica em destaque na legenda e a voz recebe um reverb leve.
 
@@ -119,15 +120,43 @@ O `.env` e as pastas `jobs/` e `voices/` estão no `.gitignore`. Nunca publique 
      -v /caminho/da/pasta:/in:ro \
      clipscript --criar-voz /in/voz.mp3
    ```
-3. Suba a API e a página:
+3. No Windows, com o [Google Drive para computador](https://www.google.com/drive/download/) aberto, monte na WSL a pasta dos roteiros e dos vídeos. O comando instala um serviço que confere a montagem a cada minuto:
+   ```sh
+   sudo infra/wsl/instalar.sh 'G:\Meu Drive\CSPrompts'
+   ```
+4. Crie o acesso à API, com uma senha de pelo menos 12 caracteres. O arquivo fica fora do Git:
+   ```sh
+   read -rsp "Senha: " S; printf "API_JWT_SECRET=%s\nAPI_USER=admin\nAPI_PASSWORD='%s'\n" "$(openssl rand -hex 32)" "$S" > backend/.env.jwt; unset S
+   ```
+   Evite aspas simples e barra invertida na senha.
+5. Suba a API e a página. Os contêineres só iniciam depois dos passos 3 e 4:
    ```sh
    docker compose up -d --build
    ```
-4. Abra http://localhost:3000 e cole o link de um vídeo público do YouTube, Instagram ou TikTok, de até 10 minutos.
+6. Abra http://localhost:3000. Escolha os [roteiros da semana](#vídeos-da-semana) ou cole o link de um vídeo público do YouTube, Instagram ou TikTok, de até 10 minutos.
 
 A página acompanha cada etapa e, no fim, mostra o vídeo e o roteiro. Do exemplo só é aproveitado o tema: nenhuma imagem ou som dele entra no resultado. Use links de acordo com os termos de cada plataforma.
 
-Tudo fica acessível apenas no seu computador, sem login. Não publique as portas na internet.
+A página e a API ficam acessíveis apenas no seu computador. A página abre sem login: não publique as portas na internet. Para usar o Swagger, entre em http://localhost:8000/login; o acesso dura uma hora. Para enviar o token como Bearer nas chamadas, clique em "Authorize" e informe o mesmo usuário e senha.
+
+### Vídeos da semana
+
+1. Coloque na pasta do Google Drive o arquivo `SEMANANEWROTEIROCOMPLETO.md`, em UTF-8. Cada roteiro começa com o número, em sequência, e o título. Uma linha `---` encerra o roteiro:
+   ```md
+   1) Três hábitos para estudar melhor
+   Gancho: Você estuda muito e lembra pouco?
+   Desenvolvimento: Faça pausas curtas e explique o tema em voz alta.
+   CTA: Salve este vídeo para a próxima prova.
+   ---
+   2) Como organizar a semana
+   Comece pela tarefa mais importante.
+   ```
+2. Na página, leia o texto de cada roteiro e marque sete. A ordem da escolha define o número de cada vídeo.
+3. Clique em "Gerar 7 vídeos". Eles são criados um por vez e salvos na pasta como `SEMANANEW0.mp4` a `SEMANANEW6.mp4`.
+
+A voz fala exatamente o texto mostrado na página, sem os rótulos, links, emojis e trechos entre colchetes. Cada roteiro pode ter até 300 palavras. Um número que a voz possa ler errado, como "24/7" ou "R$ 2 milhões", precisa ser escrito por extenso.
+
+Ao gerar uma nova semana, os vídeos `SEMANANEW` anteriores saem da pasta e continuam na página. Se a pasta estiver indisponível, o vídeo fica guardado e é salvo depois, sem nova geração.
 
 ### Pela linha de comando
 
@@ -169,6 +198,8 @@ Depois de alterar um desses arquivos, construa a imagem de novo.
 - [x] Reverb na voz
 - [x] Narração com a voz clonada
 - [x] Página para criar vídeos a partir de links
+- [x] Vídeos da semana salvos na pasta do Google Drive
+- [x] API e Swagger com login
 - [ ] Evitar palavras isoladas na segunda linha da legenda
 - [ ] Limitar o tamanho dos títulos e a duração mínima da última cena
 - [ ] Teste automático do fluxo completo com vídeo de entrada

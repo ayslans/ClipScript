@@ -1,6 +1,6 @@
 # Blueprint do serviço
 
-Jornada principal do **Criador de conteúdo**: do link do exemplo ao vídeo baixado pela página (HU03 a HU10). A etapa 1 é a preparação da voz (HU02), feita uma vez pelo **Operador da instalação**. As duas funções podem ser da mesma pessoa (hipótese a validar).
+Duas jornadas do **Criador de conteúdo**: do link do exemplo ao vídeo baixado pela página (HU03 a HU10), nas seções 1 a 3, e dos roteiros da semana aos sete vídeos na pasta do Google Drive (HU18 e HU19), na seção 4. A etapa 1 é a preparação da voz (HU02), feita uma vez pelo **Operador da instalação**. As duas funções podem ser da mesma pessoa (hipótese a validar).
 
 A jornada parte do ClipScript já instalado e configurado (HU01). Os textos entre aspas são os da interface. Os códigos seguem o [levantamento de requisitos](levantamento-de-requisitos.md).
 
@@ -30,7 +30,7 @@ A jornada parte do ClipScript já instalado e configurado (HU01). Os textos entr
 | **Ações internas (backstage)** | A IA escolhe títulos e ícones. O Python desenha cenas e legendas. A voz recebe um reverb leve. | A API lê os vídeos registrados, do mais recente ao mais antigo. A página repete a consulta a cada 2 segundos com vídeo ativo e a cada 15 sem. | A fila cria outro vídeo com o mesmo link e começa do início. O item com falha continua na lista. | A API entrega o vídeo concluído e o texto do roteiro. | A API envia o mesmo MP4 como anexo. |
 | **Processos de apoio** | API da OpenAI, Pillow e FFmpeg. | Arquivos `job.json` e seleção guardada no navegador. | Fila de vídeos e registro do servidor, com o detalhe dos erros internos. | Pasta de resultados no computador. | Pasta de resultados e pasta de downloads do navegador. |
 
-A entrega ao Muse (HU18) está prevista e virá depois da etapa 10, como alternativa a baixar o vídeo. A etapa 9 só ocorre em caso de falha. Sem falha, a jornada segue da etapa 8 para a 10.
+A etapa 9 só ocorre em caso de falha. Sem falha, a jornada segue da etapa 8 para a 10.
 
 ## 3. Fluxo com decisões, falhas e retornos
 
@@ -97,5 +97,18 @@ flowchart LR
 | Leitura do exemplo | "O vídeo de exemplo passa de 10 minutos.", "Transmissões ao vivo não são aceitas." ou "O arquivo do vídeo de exemplo é grande demais." | Usar outro link. |
 | Roteiro | "Nenhuma fala reconhecida no exemplo." | Usar um exemplo com fala. |
 | Narração | "A narração falhou após 5 tentativas nesta frase", seguida da frase, ou aviso de que o tom se afastou da voz | Tentar de novo, com outro roteiro. |
-| Qualquer etapa | "O servidor foi interrompido. Tente de novo." | Tentar de novo com o servidor ativo. |
+| Qualquer etapa | "O servidor foi interrompido. Tente de novo." | Tentar de novo com o servidor ativo. Os vídeos que estavam na fila continuam sozinhos. |
 | Qualquer etapa | "Erro interno. O detalhe está no log do servidor." | Pedir ao Operador da instalação que consulte o registro. |
+
+## 4. Dos roteiros da semana aos vídeos na pasta
+
+| Camada | 1. Preparar o arquivo (HU19) | 2. Escolher sete roteiros (HU19) | 3. Gerar os vídeos (HU19) | 4. Acompanhar a semana (HU06, HU19) | 5. Usar os vídeos na pasta (HU18) |
+|---|---|---|---|---|---|
+| **Ações do usuário** | Escreve os roteiros da semana em `SEMANANEWROTEIROCOMPLETO.md` e salva na pasta. | Lê os textos e marca sete, na ordem desejada. | Aciona "Gerar 7 vídeos". | Acompanha ou fecha a página. Se um falhar, aciona "Tentar de novo". | Abre a pasta e publica os vídeos. |
+| *Linha de interação* | *···* | *···* | *···* | *···* | *···* |
+| **Pontos de contato** | Pasta do Google Drive no Windows. | Seção "Roteiros da semana". | Botão "Gerar 7 vídeos" e texto de ajuda. | Lista "Seus vídeos" e painel do vídeo. | Painel do vídeo e pasta do Google Drive. |
+| *Linha de visibilidade* | *···* | *···* | *···* | *···* | *···* |
+| **Ações visíveis (frontstage)** | A página mostra os roteiros. Sem o arquivo, orienta a colocá-lo na pasta. | Cada roteiro traz título, "Ler o texto" e, quando marcado, o número do vídeo. O contador mostra "7 de 7 escolhidos". Um roteiro com pendência fica inativo e mostra o motivo. | A ajuda informa que os vídeos da pasta serão substituídos e que as cenas usam créditos. | Os sete vídeos entram na lista. O painel mostra "Narrando com a sua voz", "Escolhendo as cenas" e "Montando o vídeo". | O painel mostra "Salvo na pasta como SEMANANEW0.mp4", com a data. Com a pasta indisponível, mostra o motivo e "Salvar na pasta". |
+| *Linha de interação interna* | *···* | *···* | *···* | *···* | *···* |
+| **Ações internas (backstage)** | A API lê o arquivo a cada consulta, sem guardar cópia. | Separa os roteiros, retira rótulos e links e escreve os números por extenso. | Confere se o arquivo não mudou, remove da pasta os vídeos anteriores e cria sete pedidos. | Narra o texto sem reescrever, um vídeo por vez. Depois de um reinício, a fila continua. | Copia cada vídeo pronto. Se a cópia falhar, repete depois do próximo vídeo ou ao reiniciar. |
+| **Processos de apoio** | Google Drive para computador e serviço da WSL que monta a pasta. | Leitor de roteiros da API. | Fila de vídeos e arquivos `job.json`. | Pocket TTS, Whisper, API da OpenAI, Pillow e FFmpeg. | Pasta montada na WSL e sincronização do Google Drive. |

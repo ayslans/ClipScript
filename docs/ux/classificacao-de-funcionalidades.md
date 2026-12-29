@@ -83,7 +83,7 @@ A marca "ainda não atendido" indica o requisito Previsto ou Sugestão que cobre
 - O usuário deve conseguir iniciar outra criação com o mesmo link pelo botão "Tentar de novo". **[Essencial]**
 - O sistema deve avisar que tentar de novo escreve outro roteiro e usa créditos da OpenAI. **[Essencial]**
 - O sistema deve informar quando a nova tentativa não puder ser iniciada. **[Essencial]**
-- O sistema deve marcar como "Falhou" o vídeo interrompido pelo reinício do servidor e orientar a tentar de novo. **[Essencial]**
+- O sistema deve marcar como "Falhou" o vídeo que estava em criação no reinício do servidor e orientar a tentar de novo. **[Essencial]**
 - O sistema deve informar, em linguagem simples, quando a OpenAI recusar a chave ou faltarem créditos (ainda não atendido, RF05) (hipótese a validar). **[Essencial]**
 - O sistema deve mostrar o roteiro já escrito, quando existir. **[Não essencial]**
 - O sistema deve reaproveitar o roteiro já escrito na nova tentativa (hipótese a validar). **[Em discussão]**
@@ -173,16 +173,35 @@ A marca "ainda não atendido" indica o requisito Previsto ou Sugestão que cobre
 - O usuário deve conseguir gravar a voz direto no navegador (hipótese a validar). **[Em discussão]**
 - O usuário deve conseguir substituir pela página um perfil de voz existente (hipótese a validar). **[Em discussão]**
 
-## 8. Funcionalidade: Entrega para publicação
+## 8. Funcionalidade: Vídeos da semana
 
-### HU18: Entregar o vídeo ao Muse
-- O sistema deve propor título e legenda, com hashtags, junto do roteiro (ainda não atendido, RF68). **[Essencial]**
-- O usuário deve conseguir editar o título e a legenda antes da entrega (ainda não atendido, RF69). **[Essencial]**
-- O sistema deve recusar título fora de 1 a 100 caracteres ou legenda fora de 1 a 2.200, e informar o motivo (ainda não atendido, RF69). **[Essencial]**
-- O sistema deve mostrar os campos vazios, para preencher, em vídeos criados antes desta função (ainda não atendido, RF69). **[Não essencial]**
-- O sistema deve gravar o vídeo e a legenda em uma pasta de entrega própria, visível só quando estiver completa (ainda não atendido, RF70). **[Essencial]**
-- O sistema deve aceitar a entrega só de vídeo pronto, uma única vez, e mostrar a data e a hora em que ela ocorreu (ainda não atendido, RF71). **[Essencial]**
-- O sistema deve informar quando a entrega falhar e permitir nova tentativa (ainda não atendido, RF72). **[Essencial]**
-- O operador deve conseguir definir a pasta de entrega no ambiente (ainda não atendido, RF73). **[Não essencial]**
-- O sistema deve entregar o vídeo sem aprovação manual (hipótese a validar). **[Em discussão]**
-- O usuário deve conseguir enviar vários links de uma vez, para que a esteira crie um vídeo de cada (hipótese a validar). **[Em discussão]**
+### HU18: Salvar os vídeos na pasta do Google Drive
+- O operador deve conseguir definir a pasta do Google Drive na instalação. **[Essencial]**
+- O sistema deve salvar os vídeos como `SEMANANEW0.mp4` a `SEMANANEW6.mp4`, na ordem da escolha. **[Essencial]**
+- O sistema deve retirar da pasta os vídeos da semana anterior ao iniciar uma nova, sem alterar outros arquivos. **[Essencial]**
+- O sistema deve manter na página os vídeos das semanas anteriores. **[Não essencial]**
+- O sistema deve mostrar em cada vídeo o nome do arquivo e a data em que foi salvo. **[Essencial]**
+- O sistema deve informar quando a pasta estiver indisponível, sem marcar o vídeo como falho. **[Essencial]**
+- O usuário deve conseguir salvar depois, com o botão "Salvar na pasta", sem gerar outro vídeo. **[Essencial]**
+
+### HU19: Escolher e gerar os vídeos da semana
+- O sistema deve separar os roteiros do arquivo `SEMANANEWROTEIROCOMPLETO.md` e mostrar o texto exato que será falado. **[Essencial]**
+- O usuário deve conseguir escolher sete roteiros, ou todos os válidos quando houver menos, e gerar com um clique. **[Essencial]**
+- O sistema deve mostrar em cada roteiro escolhido o número do seu vídeo. **[Não essencial]**
+- O sistema deve narrar o texto sem reescrevê-lo. **[Essencial]**
+- O sistema deve indicar o roteiro que não pode ser narrado e o motivo, como um número a escrever por extenso. **[Essencial]**
+- O sistema deve recusar a geração e pedir nova conferência quando o arquivo mudar depois da escolha. **[Essencial]**
+- O sistema deve informar, antes do clique, que os vídeos da pasta serão substituídos e que as cenas usam créditos. **[Essencial]**
+- O sistema deve impedir uma nova semana enquanto a atual estiver em criação. **[Essencial]**
+- O usuário deve conseguir refazer só o vídeo que falhou, com o mesmo texto e o mesmo número. **[Essencial]**
+- O sistema deve continuar os vídeos que estavam na fila depois de reiniciar o servidor. **[Essencial]**
+
+## 9. Funcionalidade: Acesso à API
+
+### HU20: Acessar a API com segurança
+- O operador deve conseguir entrar em http://localhost:8000/login e abrir o Swagger. **[Essencial]**
+- O sistema deve recusar todo pedido à API sem um JWT válido. **[Essencial]**
+- O operador deve conseguir autorizar as chamadas do Swagger com um token Bearer, pelo botão "Authorize". **[Não essencial]**
+- O sistema deve encerrar o acesso depois de uma hora. **[Essencial]**
+- O sistema deve impedir o início da API sem segredo, usuário e senha definidos, e informar qual falta. **[Essencial]**
+- A página deve continuar funcionando sem pedir login ao Criador de conteúdo. **[Essencial]**

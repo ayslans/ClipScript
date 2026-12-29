@@ -17,10 +17,13 @@ def run_job(
     voice_dir: Path | None,
     on_step: Callable[[str], None] = lambda step: None,
 ) -> str:
-    """Executa um job a partir de um link ou arquivo e devolve o caminho do vídeo."""
+    """Executa um job e devolve o caminho do vídeo; a entrada é um link, uma mídia ou um roteiro pronto (.txt)."""
     job_dir = root / "jobs" / job_id
     input_dir = job_dir / "input"
-    if source.startswith("https://"):
+    input_path, script_path = Path(), ""
+    if source.endswith(".txt"):
+        script_path = source
+    elif source.startswith("https://"):
         on_step("download")
         input_path = Path(download_audio_impl(source, str(input_dir), str(root)))
     else:
@@ -42,7 +45,7 @@ def run_job(
         "metadata": {},
         "audio_clean_path": "",
         "transcript_path": "",
-        "script_path": "",
+        "script_path": script_path,
         "storyboard_path": "",
         "attempt": 0,
         "max_attempts": 3,

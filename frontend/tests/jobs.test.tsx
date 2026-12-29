@@ -1,9 +1,10 @@
 import { act, screen } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
 import { afterEach, expect, test, vi } from "vitest"
 
 import { JobDetail } from "@/components/job-detail"
 import { JobList } from "@/components/job-list"
-import { job, mockApi, renderWithQuery } from "./helpers"
+import { job, mockApi, renderWithQuery, weekJob } from "./helpers"
 
 afterEach(() => vi.useRealTimers())
 
@@ -64,4 +65,34 @@ test("lista vazia orienta o primeiro passo", async () => {
   mockApi(() => ({ body: [] }))
   renderWithQuery(<JobList selectedId={null} />)
   expect(await screen.findByText(/Nenhum vídeo ainda/)).toBeVisible()
+})
+
+test("vídeo da semana mostra nome e título, com as próprias etapas", async () => {
+  detail(weekJob)
+  renderWithQuery(<JobDetail id={job.id} />)
+  expect(await screen.findByText("SEMANANEW0: Roteiro oito")).toBeVisible()
+  expect(screen.queryByRole("link", { name: /Roteiro oito/ })).toBeNull()
+  expect(screen.getByText(/Etapa 1 de 3/)).toBeVisible()
+})
+
+test("vídeo por link segue com oito etapas", async () => {
+  detail({})
+  renderWithQuery(<JobDetail id={job.id} />)
+  expect(await screen.findByText(/Etapa 6 de 8/)).toBeVisible()
+})
+
+test("tentar de novo um vídeo da semana refaz só aquele número", async () => {
+  const api = detail({ ...weekJob, slot: 3, status: "failed", error: "Falhou." })
+  renderWithQuery(<JobDetail id={job.id} />)
+  await userEvent.click(await screen.findByRole("button", { name: /Tentar de novo/ }))
+  const writes = api.mock.calls.filter(([, init]) => init?.method)
+  expect(writes.map(([path, init]) => [init?.method, path])).toEqual([["PUT", `/api/jobs/${job.id}/retry`]])
+  expect(screen.getByText(/Refaz só este vídeo, com o mesmo texto/)).toBeVisible()
+  expect(screen.queryByText(/outro roteiro/)).toBeNull()
+})
+
+test("lista mostra o nome do vídeo da semana", async () => {
+  mockApi(() => ({ body: [weekJob] }))
+  renderWithQuery(<JobList selectedId={null} />)
+  expect(await screen.findByText("SEMANANEW0: Roteiro oito")).toBeVisible()
 })

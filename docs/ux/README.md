@@ -1,15 +1,15 @@
 # Documentação de UX: ClipScript
-**Versão:** 1.0.0 · **Data:** 2026-12-29
+**Versão:** 1.1.0 · **Data:** 2026-12-29
 **Design system:** [artefato no Claude](https://claude.ai/artifact/8mjYzyt2P3wCi8CJHdpMrF), privado do dono; o conteúdo completo está em [design-system.md](design-system.md)
 
 | Documento | Conteúdo |
 |---|---|
 | [Levantamento de requisitos](levantamento-de-requisitos.md) | Problema, visão, perfis, modelo conceitual e funcionalidades |
 | [Protopersonas](protopersonas.md) | Uma por perfil, com o questionário completo |
-| [Histórias de usuário](historias-de-usuario.md) | HU01 a HU18, por funcionalidade |
+| [Histórias de usuário](historias-de-usuario.md) | HU01 a HU20, por funcionalidade |
 | [Classificação de funcionalidades](classificacao-de-funcionalidades.md) | Critérios de aceitação de cada história, com a sua classe |
-| [Requisitos funcionais](requisitos-funcionais.md) | RF01 a RF73, com histórias e situação |
-| [Blueprint](blueprint.md) | Jornada do link ao vídeo baixado, em cinco camadas |
+| [Requisitos funcionais](requisitos-funcionais.md) | RF01 a RF77, com histórias e situação |
+| [Blueprint](blueprint.md) | Jornadas da semana e do link, em cinco camadas |
 | [Design system](design-system.md) | Cores, tipografia, componentes, padrões de tela e pendências |
 | [Como contribuir](../../CONTRIBUTING.md) | Passo a passo, testes e ligação com a documentação de UX |
 | [Código de Conduta](../../CODE_OF_CONDUCT.md) | Padrões de convivência e canal privado para relatos |
@@ -37,16 +37,12 @@
 15. HU17: deve ser possível gravar a voz direto no navegador?
 16. HU17: deve ser possível substituir pela página um perfil de voz existente?
 
-### Entrega e esteira
-17. HU18: o desenho da entrega ao Muse está aprovado? O Muse abre um MP4 do Google Drive e publica com collab? Falta o teste.
-18. HU18: o sistema deve entregar o vídeo sem aprovação manual?
-19. HU18: o usuário envia vários links de uma vez, ou o ClipScript busca os exemplos sozinho?
-
 ### Contribuição
-20. Os textos do ICLA e do CCLA são modelos adaptados. Quem fará a revisão jurídica antes do primeiro aceite?
+17. Os textos do ICLA e do CCLA são modelos adaptados. Quem fará a revisão jurídica antes do primeiro aceite?
 
 ## Histórico
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.1.0 | 2026-12-29 | HU18 passa a ser a gravação dos vídeos na pasta do Google Drive; entram HU19 (vídeos da semana) e HU20 (API com login), com RF68 a RF77 redefinidos |
 | 1.0.0 | 2026-12-29 | Primeira versão do pacote de UX, com CONTRIBUTING, Código de Conduta, ICLA e CCLA na raiz |
