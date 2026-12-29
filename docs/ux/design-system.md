@@ -252,9 +252,9 @@ Exemplos em `frontend/src/components/job-detail.tsx` e `frontend/src/components/
 
 ## Visual dos vídeos gerados
 
-Há duas fontes, conforme a entrada. Nenhuma usa os tokens da página.
+Há três fontes, conforme a entrada. Nenhuma usa os tokens da página.
 
-### Entrada de áudio ou link
+### Entrada de áudio
 
 Origem: `backend/app/agent/tools/scene_renderer.py`. O desenho é feito em Python, com valores fixos no código.
 
@@ -268,6 +268,16 @@ Origem: `backend/app/agent/tools/scene_renderer.py`. O desenho é feito em Pytho
 | Legenda | 92 px, até quatro palavras por grupo, até duas linhas, base em 1420 px |
 | Ícone | Font Awesome 4.7, 300 px, vocabulário de 20 nomes |
 | Movimento da cena | Entrada de 0,4 s com suavização; saída de 0,3 s |
+
+### Vídeos narrados: link e roteiros da semana
+
+As cenas são vídeos do Pexels, montados pelo motor. O ClipScript só desenha a legenda. Origem: `backend/app/agent/tools/scene_renderer.py`.
+
+| Elemento | Valor |
+|---|---|
+| Quadro | 1080 x 1920 px, 30 quadros por segundo |
+| Cenas | Vídeo real em tela cheia, na ordem da fala, sem título nem ícone |
+| Legenda | Igual à da entrada de áudio, com contorno `#0F172A` de 8 px |
 
 ### Entrada de vídeo gravado
 

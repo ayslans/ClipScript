@@ -10,6 +10,7 @@ A marca "ainda não atendido" indica o requisito Previsto ou Sugestão que cobre
 
 ### HU01: Instalar e configurar o ClipScript
 - O operador deve conseguir definir a chave da OpenAI em um arquivo `.env`, criado a partir do modelo do repositório. **[Essencial]**
+- O operador deve conseguir gravar a chave do Pexels e a chave interna do motor de vídeo em `backend/.env.motor`, com um só comando. **[Essencial]**
 - O sistema deve abrir a página em http://localhost:3000 depois de um só comando do Docker Compose. **[Essencial]**
 - O sistema deve aceitar acesso à página só no próprio computador, sem login. **[Essencial]**
 - O sistema deve informar no terminal quando a chave da OpenAI não estiver definida, sem iniciar a geração. **[Essencial]**
@@ -42,7 +43,7 @@ A marca "ainda não atendido" indica o requisito Previsto ou Sugestão que cobre
 - O sistema deve recusar, antes do envio, campo vazio ou link que não seja `https` do YouTube, Instagram ou TikTok, e mostrar a orientação junto ao campo. **[Essencial]**
 - O sistema deve informar o motivo quando o exemplo não puder ser baixado, for ao vivo, passar de 10 minutos ou tiver arquivo grande demais. **[Essencial]**
 - O sistema deve desabilitar o botão "Criar vídeo" e explicar como criar o perfil de voz quando ele faltar. **[Essencial]**
-- O sistema deve informar quando a chave da OpenAI não estiver definida no servidor. **[Essencial]**
+- O sistema deve informar quando a chave da OpenAI ou as chaves do motor de vídeo não estiverem definidas no servidor. **[Essencial]**
 - O sistema deve avisar, antes do envio, que cada vídeo usa créditos da OpenAI. **[Essencial]**
 - O sistema deve selecionar o vídeo existente, sem criar outro, quando o mesmo link já estiver na fila ou em criação. **[Essencial]**
 - O sistema deve bloquear um segundo envio enquanto o primeiro é processado. **[Não essencial]**
@@ -52,13 +53,11 @@ A marca "ainda não atendido" indica o requisito Previsto ou Sugestão que cobre
 - O sistema deve entregar um roteiro em português sobre o tema do exemplo, mesmo quando o exemplo estiver em outro idioma. **[Essencial]**
 - O sistema deve narrar o roteiro com a voz do perfil criado. **[Essencial]**
 - O sistema deve entregar o vídeo sem imagem nem som do exemplo. **[Essencial]**
-- O sistema deve mostrar títulos, ícones e legendas, com a palavra falada em destaque. **[Essencial]**
+- O sistema deve mostrar cenas reais e a legenda com o texto do roteiro, com a palavra falada em destaque. **[Essencial]**
 - O sistema deve informar quando não reconhecer fala no exemplo. **[Essencial]**
 - O sistema deve indicar a frase que não foi narrada corretamente após 5 tentativas. **[Essencial]**
 - O sistema deve informar quando o tom da narração ficar distante da voz gravada. **[Não essencial]**
 - O sistema deve evitar palavra isolada na segunda linha da legenda (ainda não atendido, RF27). **[Não essencial]**
-- O sistema deve limitar o tamanho dos títulos (ainda não atendido, RF28). **[Não essencial]**
-- O sistema deve garantir uma duração mínima para a última cena (ainda não atendido, RF29). **[Não essencial]**
 
 ## 3. Funcionalidade: Acompanhamento dos vídeos
 
@@ -124,11 +123,12 @@ A marca "ainda não atendido" indica o requisito Previsto ou Sugestão que cobre
 - O sistema deve informar quando o arquivo não existir, não tiver áudio ou a chave da OpenAI não estiver definida. **[Essencial]**
 - O sistema deve informar, em linguagem simples, quando a gravação não tiver fala reconhecida (ainda não atendido, RF12) (hipótese a validar). **[Essencial]**
 - O sistema deve mostrar no terminal cada etapa iniciada e, no fim, o local do vídeo. **[Essencial]**
-- O sistema deve aplicar um reverb leve à voz. **[Não essencial]**
+- O sistema deve deixar a voz menos abafada e com volume constante, sem reverb. **[Não essencial]**
 
 ### HU13: Narrar um exemplo pela linha de comando
 - O sistema deve aceitar como exemplo um link ou um arquivo de áudio ou vídeo. **[Essencial]**
-- O sistema deve gerar um vídeo com roteiro original e a voz do perfil. **[Essencial]**
+- O sistema deve gerar um vídeo com roteiro original, a voz do perfil e cenas reais. **[Essencial]**
+- O sistema deve informar quando faltarem as chaves do motor de vídeo. **[Essencial]**
 - O sistema deve recusar o pedido sem perfil de voz e informar como criá-lo. **[Essencial]**
 - O sistema deve recusar link que não seja `https` do YouTube, Instagram ou TikTok. **[Essencial]**
 - O sistema deve informar quando o exemplo não tiver fala ou passar de 10 minutos. **[Essencial]**
@@ -138,10 +138,10 @@ A marca "ainda não atendido" indica o requisito Previsto ou Sugestão que cobre
 ## 6. Funcionalidade: Ajuste visual dos vídeos
 
 ### HU14: Ajustar o visual dos vídeos
-- O operador deve conseguir mudar cores, tamanhos e posições dos vídeos feitos a partir de áudio ou narração. **[Essencial]**
+- O operador deve conseguir mudar cores, tamanhos e posições dos vídeos feitos a partir de áudio e da legenda dos vídeos narrados. **[Essencial]**
 - O operador deve conseguir mudar o guia visual usado nos gráficos sobre vídeo. **[Essencial]**
 - O sistema deve aplicar os ajustes aos novos vídeos depois que a imagem for construída de novo. **[Essencial]**
-- O operador deve conseguir mudar a intensidade do reverb da voz. **[Não essencial]**
+- O operador deve conseguir mudar o tratamento da voz. **[Não essencial]**
 - O operador deve conseguir incluir uma trilha de fundo, com volume menor durante a fala. **[Não essencial]**
 - O sistema deve informar a falta do guia visual antes de começar a transcrição (ainda não atendido, RF59) (hipótese a validar). **[Não essencial]**
 
@@ -205,3 +205,18 @@ A marca "ainda não atendido" indica o requisito Previsto ou Sugestão que cobre
 - O sistema deve encerrar o acesso depois de uma hora. **[Essencial]**
 - O sistema deve impedir o início da API sem segredo, usuário e senha definidos, e informar qual falta. **[Essencial]**
 - A página deve continuar funcionando sem pedir login ao Criador de conteúdo. **[Essencial]**
+
+## 10. Funcionalidade: Cenas dos vídeos narrados
+
+### HU21: Ver cenas reais que acompanham a fala
+Implementada no código, ainda sem prova com um vídeo completo e o Pexels.
+
+- O sistema deve escolher um termo de busca para cada trecho da fala e montar as cenas na mesma ordem. **[Essencial]**
+- O sistema deve entregar o vídeo em 1080x1920. **[Essencial]**
+- O sistema deve mostrar na legenda o texto do roteiro, com a palavra falada em destaque, mesmo quando a fala for reconhecida com outra grafia. **[Essencial]**
+- O sistema deve entregar a voz sem reverb e em volume constante. **[Essencial]**
+- O sistema deve informar o motivo quando o motor de vídeo não responder, não conseguir as cenas ou não terminar a montagem. **[Essencial]**
+- O usuário deve conseguir tentar de novo depois da falha. **[Essencial]**
+- O sistema deve recusar um vídeo incompleto do motor, sem marcá-lo como pronto. **[Essencial]**
+- O sistema deve enviar ao Pexels só os termos de busca. **[Essencial]**
+- O sistema deve informar, na etapa atual, que as cenas estão sendo buscadas e montadas. **[Não essencial]**

@@ -1,14 +1,14 @@
 # Documentação de UX: ClipScript
-**Versão:** 1.1.0 · **Data:** 2026-12-29
+**Versão:** 1.2.0 · **Data:** 2026-12-29
 **Design system:** [artefato no Claude](https://claude.ai/artifact/8mjYzyt2P3wCi8CJHdpMrF), privado do dono; o conteúdo completo está em [design-system.md](design-system.md)
 
 | Documento | Conteúdo |
 |---|---|
 | [Levantamento de requisitos](levantamento-de-requisitos.md) | Problema, visão, perfis, modelo conceitual e funcionalidades |
 | [Protopersonas](protopersonas.md) | Uma por perfil, com o questionário completo |
-| [Histórias de usuário](historias-de-usuario.md) | HU01 a HU20, por funcionalidade |
+| [Histórias de usuário](historias-de-usuario.md) | HU01 a HU21, por funcionalidade |
 | [Classificação de funcionalidades](classificacao-de-funcionalidades.md) | Critérios de aceitação de cada história, com a sua classe |
-| [Requisitos funcionais](requisitos-funcionais.md) | RF01 a RF77, com histórias e situação |
+| [Requisitos funcionais](requisitos-funcionais.md) | RF01 a RF81, com histórias e situação |
 | [Blueprint](blueprint.md) | Jornadas da semana e do link, em cinco camadas |
 | [Design system](design-system.md) | Cores, tipografia, componentes, padrões de tela e pendências |
 | [Como contribuir](../../CONTRIBUTING.md) | Passo a passo, testes e ligação com a documentação de UX |
@@ -44,5 +44,6 @@
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.2.0 | 2026-12-29 | Entra a HU21 (cenas reais nos vídeos narrados), com RF78 a RF81, implementada no código e ainda sem prova com um vídeo completo e o Pexels. O tratamento da voz substitui o reverb em RF26 e RF57. RF01, RF04, RF25, RF28, RF29 e RF55 foram ajustados ao novo visual |
 | 1.1.0 | 2026-12-29 | HU18 passa a ser a gravação dos vídeos na pasta do Google Drive; entram HU19 (vídeos da semana) e HU20 (API com login), com RF68 a RF77 redefinidos |
 | 1.0.0 | 2026-12-29 | Primeira versão do pacote de UX, com CONTRIBUTING, Código de Conduta, ICLA e CCLA na raiz |

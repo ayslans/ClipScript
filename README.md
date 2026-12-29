@@ -57,12 +57,16 @@ O ClipScript recebe um áudio ou um vídeo falado em português, transcreve a fa
 |---|---|
 | **Áudio** | Vídeo vertical 1080x1920 com fundo em movimento, ícones, títulos e legendas. A IA escolhe os títulos e os ícones; o Python desenha cada quadro. |
 | **Vídeo** | O vídeo original na tela inteira, com legendas e gráficos por cima. A IA escreve a composição em HTML, CSS e GSAP, que é validada antes do render. |
-| **Link de um vídeo de exemplo** | Um vídeo novo sobre o mesmo tema: a IA escreve um roteiro original, e a sua voz clonada faz a narração. |
-| **Roteiros da semana** | Sete vídeos narrados com a sua voz, com o texto exato de um arquivo da sua pasta do Google Drive, salvos na mesma pasta. |
+| **Link de um vídeo de exemplo** | Um vídeo novo sobre o mesmo tema: a IA escreve um roteiro original, a sua voz clonada faz a narração e cenas reais acompanham a fala. |
+| **Roteiros da semana** | Sete vídeos com cenas reais, narrados com a sua voz e com o texto exato de um arquivo da sua pasta do Google Drive, salvos na mesma pasta. |
 
-Em todos os casos, a palavra falada fica em destaque na legenda e a voz recebe um reverb leve.
+Em todos os casos, a palavra falada fica em destaque na legenda. A voz é tratada para soar menos abafada e com volume constante.
 
-A transcrição e a clonagem da voz são feitas na sua máquina. O texto transcrito é enviado à API da OpenAI e, em entradas de vídeo, também algumas imagens do resultado.
+Nos vídeos narrados, a IA escolhe um termo de busca para cada trecho da fala. O [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo) 1.3.14, um projeto aberto sob licença MIT, busca as cenas no [Pexels](https://www.pexels.com) e as monta em 1080x1920, na ordem da fala. Ele roda em um contêiner próprio, chamado aqui de motor. A legenda é desenhada pelo ClipScript, com o texto do roteiro.
+
+As cenas reais já estão no código, com testes automáticos. Falta a prova com um vídeo completo e cenas do Pexels.
+
+A transcrição e a clonagem da voz são feitas na sua máquina. O texto transcrito é enviado à API da OpenAI e, em entradas de vídeo, também algumas imagens do resultado. O Pexels recebe só os termos de busca.
 
 <p align="right">(<a href="#readme-top">voltar ao topo</a>)</p>
 
@@ -75,7 +79,7 @@ A transcrição e a clonagem da voz são feitas na sua máquina. O texto transcr
 * [![Docker][Docker]][Docker-url]
 * [![GSAP][GSAP]][GSAP-url]
 
-Também usa [faster-whisper](https://github.com/SYSTRAN/faster-whisper) na transcrição, [Pocket TTS](https://huggingface.co/kyutai/pocket-tts) na voz, [yt-dlp](https://github.com/yt-dlp/yt-dlp) nos links, [FastAPI](https://fastapi.tiangolo.com/) na API, [Next.js](https://nextjs.org/) e [Three.js](https://threejs.org/) na página, [Pillow](https://python-pillow.org/) no desenho dos quadros e [HyperFrames](https://www.npmjs.com/package/hyperframes) nas composições sobre vídeo.
+Também usa [faster-whisper](https://github.com/SYSTRAN/faster-whisper) na transcrição, [Pocket TTS](https://huggingface.co/kyutai/pocket-tts) na voz, [yt-dlp](https://github.com/yt-dlp/yt-dlp) nos links, [FastAPI](https://fastapi.tiangolo.com/) na API, [Next.js](https://nextjs.org/) e [Three.js](https://threejs.org/) na página, [Pillow](https://python-pillow.org/) no desenho dos quadros e das legendas, [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo) nas cenas reais e [HyperFrames](https://www.npmjs.com/package/hyperframes) nas composições sobre vídeo.
 
 <p align="right">(<a href="#readme-top">voltar ao topo</a>)</p>
 
@@ -85,6 +89,7 @@ Também usa [faster-whisper](https://github.com/SYSTRAN/faster-whisper) na trans
 
 * [Docker](https://docs.docker.com/get-started/get-docker/) no Linux ou na WSL. A imagem ocupa cerca de 5 GB e já inclui Python, Node.js, FFmpeg, Chromium e as fontes.
 * Uma chave da [API da OpenAI](https://platform.openai.com/api-keys). Cada vídeo gerado consome créditos.
+* Uma chave da [API do Pexels](https://www.pexels.com/api/), para os vídeos narrados.
 
 ### Instalação
 
@@ -103,7 +108,7 @@ Também usa [faster-whisper](https://github.com/SYSTRAN/faster-whisper) na trans
    mkdir -p backend/jobs backend/voices
    ```
 
-O `.env` e as pastas `jobs/` e `voices/` estão no `.gitignore`. Nunca publique a sua chave.
+Os arquivos `.env`, `.env.jwt` e `.env.motor` e as pastas `jobs/` e `voices/` estão no `.gitignore`. Nunca publique as suas chaves.
 
 <p align="right">(<a href="#readme-top">voltar ao topo</a>)</p>
 
@@ -129,15 +134,20 @@ O `.env` e as pastas `jobs/` e `voices/` estão no `.gitignore`. Nunca publique 
    read -rsp "Senha: " S; printf "API_JWT_SECRET=%s\nAPI_USER=admin\nAPI_PASSWORD='%s'\n" "$(openssl rand -hex 32)" "$S" > backend/.env.jwt; unset S
    ```
    Evite aspas simples e barra invertida na senha.
-5. Suba a API e a página. Os contêineres só iniciam depois dos passos 3 e 4:
+5. Crie a sua chave na [API do Pexels](https://www.pexels.com/api/) e grave as chaves do motor de vídeo. O comando pede a chave do Pexels e gera a `MOTOR_KEY`, que protege a conversa entre a API e o motor. O arquivo fica fora do Git:
+   ```sh
+   read -rsp "Chave do Pexels: " P; printf "PEXELS_API_KEY=%s\nMOTOR_KEY=%s\n" "$P" "$(openssl rand -hex 32)" > backend/.env.motor; unset P
+   ```
+   Sem `backend/.env.motor`, o Docker Compose não sobe nenhum serviço.
+6. Suba a API, a página e o motor. Os contêineres só iniciam depois dos passos 3, 4 e 5. Na primeira vez, a imagem do motor é baixada do GitHub Container Registry:
    ```sh
    docker compose up -d --build
    ```
-6. Abra http://localhost:3000. Escolha os [roteiros da semana](#vídeos-da-semana) ou cole o link de um vídeo público do YouTube, Instagram ou TikTok, de até 10 minutos.
+7. Abra http://localhost:3000. Escolha os [roteiros da semana](#vídeos-da-semana) ou cole o link de um vídeo público do YouTube, Instagram ou TikTok, de até 10 minutos.
 
 A página acompanha cada etapa e, no fim, mostra o vídeo e o roteiro. Do exemplo só é aproveitado o tema: nenhuma imagem ou som dele entra no resultado. Use links de acordo com os termos de cada plataforma.
 
-A página e a API ficam acessíveis apenas no seu computador. A página abre sem login: não publique as portas na internet. Para usar o Swagger, entre em http://localhost:8000/login; o acesso dura uma hora. Para enviar o token como Bearer nas chamadas, clique em "Authorize" e informe o mesmo usuário e senha.
+A página e a API ficam acessíveis apenas no seu computador. O motor não publica porta: só a API fala com ele. A página abre sem login: não publique as portas na internet. Para usar o Swagger, entre em http://localhost:8000/login; o acesso dura uma hora. Para enviar o token como Bearer nas chamadas, clique em "Authorize" e informe o mesmo usuário e senha.
 
 ### Vídeos da semana
 
@@ -158,6 +168,8 @@ A voz fala exatamente o texto mostrado na página, sem os rótulos, links, emoji
 
 Ao gerar uma nova semana, os vídeos `SEMANANEW` anteriores saem da pasta e continuam na página. Se a pasta estiver indisponível, o vídeo fica guardado e é salvo depois, sem nova geração.
 
+Cada semana deve usar cerca de 100 buscas do Pexels. É uma estimativa, ainda sem medição. Confira na sua conta do Pexels o limite de buscas. Se ele acabar, o vídeo falha com o motivo na página, e você pode tentar de novo mais tarde.
+
 ### Pela linha de comando
 
 Informe a pasta em que está a gravação e o nome do arquivo:
@@ -166,27 +178,39 @@ Informe a pasta em que está a gravação e o nome do arquivo:
 docker run --rm --shm-size=1g --env-file backend/.env \
   -v clipscript-models:/models \
   -v "$PWD/backend/jobs:/app/jobs" \
-  -v "$PWD/backend/voices:/app/voices" \
   -v /caminho/da/pasta:/in:ro \
   clipscript /in/voz.mp3
 ```
 
-Para narrar com a sua voz, troque a última linha por `clipscript --narrar "https://..."`. O vídeo fica em `backend/jobs/<id>/output/output_final.mp4`. A primeira execução demora mais, porque baixa os modelos.
+Para narrar com a sua voz a partir de um link, use o contêiner da API, com os serviços ligados. O motor só existe na rede do Docker Compose:
+
+```sh
+docker compose exec api /opt/venv/bin/python -m app.cli --narrar "https://..."
+```
+
+Esse comando não passa pela fila da página. Use-o quando não houver vídeo em criação.
+
+Nos dois casos, o vídeo fica em `backend/jobs/<id>/output/output_final.mp4`. A primeira execução demora mais, porque baixa os modelos.
 
 | Variável do `.env` | Padrão | Função |
 |---|---|---|
 | `OPENAI_API_KEY` | obrigatória | Chave da API da OpenAI |
 | `LLM_MODEL` | `gpt-6.1-terra` | Modelo que planeja as cenas |
 | `HF_TOKEN` | opcional | Token do Hugging Face, só para criar o perfil de voz |
-| `WHISPER_MODEL` | `medium` | Modelo de transcrição; `small` é mais rápido e menos preciso |
+| `WHISPER_MODEL` | `medium` | Modelo de transcrição; `small` é mais rápido e menos preciso. No Docker Compose, é sempre `small` |
+
+| Variável do `.env.motor` | Padrão | Função |
+|---|---|---|
+| `PEXELS_API_KEY` | obrigatória nos vídeos narrados | Chave da API do Pexels |
+| `MOTOR_KEY` | obrigatória nos vídeos narrados | Chave interna entre a API e o motor, com 32 caracteres ou mais |
 
 Cada frase da narração é conferida e refeita se pular ou repetir trechos. Clone apenas a sua própria voz: o perfil fica em `backend/voices/`, fora do Git.
 
 Para ajustar o resultado:
 
-* **Vídeos a partir de áudio:** cores, tamanhos e posições em [`scene_renderer.py`](backend/app/agent/tools/scene_renderer.py).
+* **Vídeos a partir de áudio e legenda dos vídeos narrados:** cores, tamanhos e posições em [`scene_renderer.py`](backend/app/agent/tools/scene_renderer.py).
 * **Gráficos sobre vídeo:** guia visual em [`DESIGN.md`](backend/config/DESIGN.md).
-* **Reverb da voz:** `REVERB_GAIN` em [`ffmpeg.py`](backend/app/agent/tools/ffmpeg.py).
+* **Tratamento da voz:** `VOICE_FILTER` em [`ffmpeg.py`](backend/app/agent/tools/ffmpeg.py).
 
 Depois de alterar um desses arquivos, construa a imagem de novo.
 
@@ -195,11 +219,13 @@ Depois de alterar um desses arquivos, construa a imagem de novo.
 ## Próximos passos
 
 - [x] Vídeo a partir de áudio, desenhado em Python
-- [x] Reverb na voz
+- [x] Voz tratada, com volume constante
 - [x] Narração com a voz clonada
 - [x] Página para criar vídeos a partir de links
 - [x] Vídeos da semana salvos na pasta do Google Drive
 - [x] API e Swagger com login
+- [x] Cenas reais nos vídeos narrados, no código
+- [ ] Prova das cenas reais com um vídeo completo e o Pexels
 - [ ] Evitar palavras isoladas na segunda linha da legenda
 - [ ] Limitar o tamanho dos títulos e a duração mínima da última cena
 - [ ] Teste automático do fluxo completo com vídeo de entrada
@@ -236,6 +262,8 @@ Link do projeto: [https://github.com/ayslans/ClipScript](https://github.com/aysl
 
 * [Best-README-Template](https://github.com/othneildrew/Best-README-Template), modelo deste README
 * [Pocket TTS](https://huggingface.co/kyutai/pocket-tts), da Kyutai, modelo de voz sob licença CC BY 4.0
+* [MoneyPrinterTurbo](https://github.com/harry0703/MoneyPrinterTurbo), motor que monta as cenas, sob licença MIT
+* [Pexels](https://www.pexels.com), origem dos vídeos usados nas cenas
 * [Inter](https://rsms.me/inter/), fonte dos textos
 * [Font Awesome](https://fontawesome.com/v4/), ícones
 

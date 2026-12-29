@@ -1,13 +1,13 @@
 # Requisitos funcionais
 
-**Implementado:** confirmado no código. **Previsto:** item em aberto de "Próximos passos" no README do repositório. **Sugestão:** proposta desta documentação, sem decisão tomada.
+**Implementado:** confirmado no código. RF78 a RF81 ainda não foram provados com um vídeo completo e o Pexels. **Previsto:** item em aberto de "Próximos passos" no README do repositório. **Sugestão:** proposta desta documentação, sem decisão tomada.
 
 | Código | Requisito funcional | Histórias | Situação |
 |---|---|---|---|
-| RF01 | O sistema deve permitir que o Operador da instalação defina a chave da OpenAI, o token de voz e os modelos em um arquivo `.env`. | HU01 | Implementado |
+| RF01 | O sistema deve permitir que o Operador da instalação defina a chave da OpenAI, o token de voz e os modelos em um arquivo `.env`, e as chaves do motor de vídeo em `.env.motor`. | HU01 | Implementado |
 | RF02 | O sistema deve permitir que o Operador da instalação inicie a página e a API com um só comando. | HU01 | Implementado |
 | RF03 | O sistema deve aceitar acesso à página e à API só no próprio computador. | HU01 | Implementado |
-| RF04 | O sistema deve recusar a geração e informar o motivo quando a chave da OpenAI não estiver definida. | HU01, HU04, HU11, HU12, HU13 | Implementado |
+| RF04 | O sistema deve recusar a geração e informar o motivo quando a chave da OpenAI ou, nos vídeos narrados, as chaves do motor de vídeo não estiverem definidas. | HU01, HU04, HU11, HU12, HU13, HU21 | Implementado |
 | RF05 | O sistema deve informar, em linguagem simples, quando a OpenAI recusar a chave ou faltarem créditos (hipótese a validar). | HU01, HU08 | Sugestão |
 | RF06 | O sistema deve guardar os modelos baixados para as próximas execuções. | HU01 | Implementado |
 | RF07 | O sistema deve permitir que o Operador da instalação crie o perfil de voz com uma gravação de 10 a 15 segundos. | HU02 | Implementado |
@@ -28,11 +28,11 @@
 | RF22 | O sistema deve narrar o roteiro com a voz clonada do perfil. | HU05, HU13 | Implementado |
 | RF23 | O sistema deve conferir cada frase narrada, refazer as que falharem e informar quando não obtiver uma narração fiel. | HU05, HU13 | Implementado |
 | RF24 | O sistema deve informar quando não reconhecer fala no exemplo. | HU05, HU13 | Implementado |
-| RF25 | O sistema deve montar um vídeo vertical de 1080x1920 com fundo em movimento, ícones, títulos e legendas com a palavra falada em destaque. | HU05, HU11, HU13 | Implementado |
-| RF26 | O sistema deve aplicar um reverb leve à voz do vídeo. | HU05, HU11, HU12, HU13 | Implementado |
+| RF25 | O sistema deve montar, a partir de um áudio, um vídeo vertical de 1080x1920 com fundo em movimento, ícones, títulos e legendas com a palavra falada em destaque. | HU11 | Implementado |
+| RF26 | O sistema deve tratar a voz do vídeo para que ela soe menos abafada. | HU05, HU11, HU12, HU13 | Implementado |
 | RF27 | O sistema deve evitar palavra isolada na segunda linha da legenda. | HU05, HU11 | Previsto |
-| RF28 | O sistema deve limitar o tamanho dos títulos. | HU05, HU11 | Previsto |
-| RF29 | O sistema deve garantir uma duração mínima para a última cena. | HU05, HU11 | Previsto |
+| RF28 | O sistema deve limitar o tamanho dos títulos. | HU11 | Previsto |
+| RF29 | O sistema deve garantir uma duração mínima para a última cena. | HU11 | Previsto |
 | RF30 | O sistema deve criar um vídeo por vez e informar quando um pedido aguarda na fila. | HU06 | Implementado |
 | RF31 | O sistema deve mostrar a etapa atual, com nome em linguagem simples e barra de progresso. | HU06 | Implementado |
 | RF32 | O sistema deve atualizar o andamento e a lista sem recarregar a página. | HU06, HU07 | Implementado |
@@ -58,9 +58,9 @@
 | RF52 | O sistema deve manter as dimensões, a orientação e a fala do vídeo gravado. | HU12 | Implementado |
 | RF53 | O sistema deve permitir que o Operador da instalação narre um exemplo a partir de link ou arquivo, pela linha de comando. | HU13 | Implementado |
 | RF54 | O sistema deve recusar a narração pela linha de comando sem perfil de voz e informar como criá-lo. | HU13 | Implementado |
-| RF55 | O sistema deve permitir que o Operador da instalação ajuste cores, tamanhos e posições dos vídeos feitos a partir de áudio ou narração. | HU14 | Implementado |
+| RF55 | O sistema deve permitir que o Operador da instalação ajuste cores, tamanhos e posições dos vídeos feitos a partir de áudio e da legenda dos vídeos narrados. | HU14 | Implementado |
 | RF56 | O sistema deve seguir o guia visual `DESIGN.md` ao criar gráficos sobre vídeo. | HU14 | Implementado |
-| RF57 | O sistema deve permitir que o Operador da instalação ajuste a intensidade do reverb. | HU14 | Implementado |
+| RF57 | O sistema deve permitir que o Operador da instalação ajuste o tratamento da voz. | HU14 | Implementado |
 | RF58 | O sistema deve incluir a trilha de fundo quando o arquivo existir, com volume menor durante a fala. | HU14 | Implementado |
 | RF59 | O sistema deve informar a falta do guia visual antes de começar a transcrição (hipótese a validar). | HU14 | Sugestão |
 | RF60 | O sistema deve mostrar o roteiro ao Criador de conteúdo antes da narração (hipótese a validar). | HU15 | Sugestão |
@@ -81,3 +81,7 @@
 | RF75 | O sistema deve permitir refazer só o vídeo que falhou, com o mesmo texto e o mesmo número. | HU19 | Implementado |
 | RF76 | O sistema deve retomar a fila depois de reiniciar o servidor. | HU19 | Implementado |
 | RF77 | O sistema deve exigir login com JWT no Swagger e na API. | HU20 | Implementado |
+| RF78 | O sistema deve montar os vídeos narrados em 1080x1920, com cenas reais na ordem da fala. | HU05, HU13, HU21 | Implementado |
+| RF79 | O sistema deve mostrar nos vídeos narrados a legenda com o texto do roteiro e a palavra falada em destaque. | HU05, HU13, HU21 | Implementado |
+| RF80 | O sistema deve entregar a voz sem reverb e em volume constante. | HU05, HU11, HU12, HU13, HU21 | Implementado |
+| RF81 | O sistema deve informar o motivo da falha do motor de vídeo e permitir nova tentativa. | HU08, HU13, HU21 | Implementado |

@@ -10,8 +10,8 @@ Transformar uma fala em vídeo pronto para publicar exige roteiro, narração, l
 ### De que forma?
 O produto funciona de quatro formas:
 
-- **Roteiros da semana:** o usuário escolhe sete roteiros de um arquivo na sua pasta do Google Drive, e a voz clonada narra cada texto como foi escrito. Os vídeos voltam para a mesma pasta. Disponível na página.
-- **Link de um vídeo de exemplo:** a IA escreve um roteiro original sobre o mesmo tema e a voz clonada do usuário faz a narração. Disponível na página e na linha de comando.
+- **Roteiros da semana:** o usuário escolhe sete roteiros de um arquivo na sua pasta do Google Drive, e a voz clonada narra cada texto como foi escrito, com cenas reais. Os vídeos voltam para a mesma pasta. Disponível na página.
+- **Link de um vídeo de exemplo:** a IA escreve um roteiro original sobre o mesmo tema e a voz clonada do usuário faz a narração. Cenas reais acompanham a fala. Disponível na página e na linha de comando.
 - **Áudio:** a fala gravada vira um vídeo vertical de 1080x1920, com fundo em movimento, ícones, títulos e legendas. Disponível na linha de comando.
 - **Vídeo:** a gravação recebe legendas e gráficos sobrepostos. Disponível na linha de comando.
 
@@ -66,6 +66,8 @@ flowchart LR
     fila[Fila de vídeos]
     processo[Processo de geração]
     ia{{IA da OpenAI}}
+    motor[Motor de vídeo]
+    pexels{{Pexels}}
     plataformas{{YouTube, Instagram e TikTok}}
     pasta[(Pasta do Google Drive)]
     video[/Vídeo MP4/]
@@ -82,7 +84,9 @@ flowchart LR
     pagina -->|exibe a partitura| voz
     fila -->|aciona, um por vez| processo
     processo -->|baixa o áudio do exemplo| plataformas
-    processo -->|pede roteiro e cenas| ia
+    processo -->|pede roteiro e termos de busca| ia
+    processo -->|pede a montagem das cenas| motor
+    motor -->|busca vídeos| pexels
     processo -->|narra com| voz
     processo -->|escreve| roteiro
     processo -->|gera| video
@@ -104,6 +108,7 @@ flowchart LR
 | 7. Evolução da página | HU15, HU16, HU17 | Criador de conteúdo |
 | 8. Vídeos da semana | HU18, HU19 | Criador de conteúdo |
 | 9. Acesso à API | HU20 | Operador da instalação |
+| 10. Cenas dos vídeos narrados | HU21 | Criador de conteúdo |
 
 Títulos das histórias, usados em todos os documentos. A situação resume a história; as lacunas estão, por requisito, em [requisitos funcionais](requisitos-funcionais.md).
 
@@ -113,7 +118,7 @@ Títulos das histórias, usados em todos os documentos. A situação resume a hi
 | HU02 | Criar o perfil de voz | Implementado, com sugestão de aviso sobre gravação sem fala (RF12) |
 | HU03 | Ver a partitura da voz | Implementado |
 | HU04 | Criar um vídeo a partir de um link | Implementado |
-| HU05 | Receber um roteiro original narrado com a própria voz | Implementado, com melhorias de legenda, título e última cena previstas (RF27 a RF29) |
+| HU05 | Receber um roteiro original narrado com a própria voz | Implementado, com melhoria de legenda prevista (RF27) |
 | HU06 | Acompanhar as etapas do vídeo | Implementado |
 | HU07 | Consultar a lista de vídeos | Implementado |
 | HU08 | Tentar de novo um vídeo que falhou | Implementado, com sugestão de aviso sobre chave ou créditos (RF05) |
@@ -129,20 +134,22 @@ Títulos das histórias, usados em todos os documentos. A situação resume a hi
 | HU18 | Salvar os vídeos na pasta do Google Drive | Implementado |
 | HU19 | Escolher e gerar os vídeos da semana | Implementado |
 | HU20 | Acessar a API com segurança | Implementado |
+| HU21 | Ver cenas reais que acompanham a fala | Implementado no código, ainda sem prova com um vídeo completo e o Pexels |
 
 ## 7. Requisitos não funcionais e restrições
 
 - **Execução local:** a página e a API ficam acessíveis só no próprio computador (`docker-compose.yml`). A página abre sem login; a API e o Swagger exigem JWT (`backend/app/api/auth.py`).
-- **Um vídeo por vez:** os demais pedidos aguardam na fila (`backend/app/services/job_queue.py`).
+- **Motor de vídeo:** o MoneyPrinterTurbo 1.3.14 roda em contêiner próprio, sem porta publicada, e só conversa com a API usando a `MOTOR_KEY` (`docker-compose.yml`).
+- **Um vídeo por vez:** os demais pedidos da página aguardam na fila (`backend/app/services/job_queue.py`). A linha de comando não usa a fila.
 - **Pasta do Google Drive:** a WSL monta a pasta do Windows, e o Google Drive precisa estar aberto. Só os arquivos `SEMANANEW0.mp4` a `SEMANANEW6.mp4` são gravados ou removidos nela.
 - **Roteiros da semana:** até 300 palavras cada, narrados sem reescrita pela IA.
-- **Privacidade:** a transcrição e a clonagem ocorrem na máquina do usuário. O texto transcrito vai para a OpenAI e, em entradas de vídeo, também algumas imagens do resultado.
+- **Privacidade:** a transcrição e a clonagem ocorrem na máquina do usuário. O texto transcrito vai para a OpenAI e, em entradas de vídeo, também algumas imagens do resultado. O Pexels recebe só os termos de busca.
 - **Voz:** o perfil é dado biométrico, fica fora do Git e só deve ser criado com o consentimento da própria pessoa.
 - **Links:** apenas `https` do YouTube, Instagram e TikTok, vídeos públicos, de até 10 minutos e 200 MB (`backend/app/agent/tools/download.py`).
 - **Direitos:** do exemplo só o tema é aproveitado. Imagem e som não entram no resultado.
-- **Custo:** cada geração usa créditos da conta da OpenAI do usuário a partir da escrita do roteiro ou das cenas. Os vídeos da semana usam créditos só nas cenas. Tentar de novo começa outra geração, com novo uso de créditos.
+- **Custo:** cada geração usa créditos da conta da OpenAI do usuário a partir da escrita do roteiro ou das cenas. Os vídeos da semana usam créditos só nas cenas. Tentar de novo começa outra geração, com novo uso de créditos. As cenas dos vídeos narrados contam no limite de buscas da conta do Pexels.
 - **Interface:** página responsiva, em português do Brasil, só com tema claro.
-- **Transcrição:** a página usa o modelo `small`, fixado em `docker-compose.yml`; a linha de comando usa `medium` ou o valor do `.env`.
+- **Transcrição:** a página usa o modelo `small`, fixado em `docker-compose.yml`; a linha de comando usa `medium` ou o valor do `.env`, exceto em `--narrar`, que roda no contêiner da API e usa `small`.
 - **Ambiente:** Docker no Linux ou na WSL; a imagem ocupa cerca de 5 GB.
 - **Interrupção:** ao reiniciar o servidor, o vídeo em criação passa a "Falhou", e os que estavam na fila continuam.
 
