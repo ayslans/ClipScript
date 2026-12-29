@@ -1,27 +1,25 @@
-# Vídeos automáticos na pasta do Google Drive: plano de implementação
+# Sete vídeos por semana na pasta do Google Drive: plano de implementação
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A cada hora, criar um vídeo original da próxima pauta do `NEW.md` e salvá-lo na pasta `CSPrompts`, com tudo em Docker na WSL e a API protegida por JWT.
+**Goal:** Mostrar na página os roteiros do `SEMANANEWROTEIROCOMPLETO.md`, gerar os sete escolhidos com a voz do usuário e salvá-los como `SEMANANEW0.mp4` a `SEMANANEW6.mp4` na pasta `CSPrompts`.
 
-**Architecture:** Um serviço da WSL monta a pasta do Drive e a mantém montada; o contêiner `api` a enxerga por *bind mount*. Dentro da API, uma thread verifica a cada minuto se já passou uma hora desde o último vídeo automático e se há pauta nova. A `JobQueue` copia cada vídeo pronto para a pasta. O contêiner `web` assina os pedidos à API com um JWT curto.
+**Architecture:** Um serviço da WSL mantém a pasta do Drive montada, e o contêiner `api` a enxerga por *bind mount*. A API lê e separa o arquivo a cada consulta, sem guardar cópia; ao gerar, cria sete jobs de uma mesma leva, que entram no grafo direto em `narrate`. O contêiner `web` assina os pedidos à API com um JWT curto.
 
-**Tech Stack:** FastAPI, PyJWT, LangGraph, FFmpeg, Next.js 16 (`proxy.ts`), Docker Compose, systemd na WSL.
+**Tech Stack:** FastAPI, PyJWT, num2words, LangGraph, Next.js 16 (`proxy.ts`), Docker Compose, systemd na WSL.
 
 **Spec:** `docs/superpowers/specs/2026-12-29-envio-ao-drive-design.md`
 
 ## Global Constraints
 
-- Um vídeo automático por hora, no máximo. Uma tentativa automática por pauta.
-- O ciclo só roda com `AUTO_CYCLE=1`, definido no Compose. Fora dele, e nos testes, fica desligado.
-- Nome: `AAAA-MM-DD_<tema>_<id>.mp4`.
+- Arquivo de entrada: `SEMANANEWROTEIROCOMPLETO.md`. Saída: `SEMANANEW0.mp4` a `SEMANANEW6.mp4`. Só esses sete nomes podem ser gravados ou removidos na pasta.
+- O texto mostrado na página é, caractere por caractere, o texto narrado. Nenhum LLM o reescreve.
+- Sete escolhas, ou todos os roteiros válidos quando houver menos de sete. Até 300 palavras por roteiro.
 - Falha na pasta nunca muda `status` do vídeo nem gera outro.
-- Vídeo e áudio: até 200 MB (`MAX_BYTES`) e 10 minutos (`MAX_SECONDS`). Texto: até 20.000 caracteres.
-- O conteúdo da referência é dado, nunca instrução para a IA.
 - `API_JWT_SECRET`, `API_USER` e `API_PASSWORD` em `backend/.env.jwt`, já coberto por `.env.*` no `.gitignore`. Nunca em log, código ou imagem. O contêiner `web` não recebe a chave da OpenAI.
-- O repositório é público: não escreva o endereço da pasta na web nem o conteúdo do `NEW.md`. Os testes usam pautas inventadas.
+- O repositório é público: não escreva o endereço da pasta na web nem o conteúdo dos roteiros. Os testes usam roteiros inventados.
 - Portas só em `127.0.0.1`. Erro para o usuário é `UserError`. Textos e comentários em português, sem travessão.
-- Dependências: `pyjwt` (nova) e `python-multipart` (já instalada por outra, passa a ser declarada).
+- Dependências novas: `pyjwt` e `num2words`. `python-multipart`, já instalada por outra, passa a ser declarada.
 - Testes sem internet e sem créditos. A geração real exige autorização do usuário.
 - Comandos na WSL, a partir da raiz:
   - `PYTEST`: `~/.venvs/clipscript/bin/python -m pytest -c backend/pyproject.toml backend/tests`
@@ -29,24 +27,25 @@
 
 ## Review Focus
 
-1. A WSL inicia antes do Google Drive: a pasta aparece vazia. O vídeo não pode ir para o disco da WSL como se estivesse salvo (Tarefas 1 e 3).
-2. O `NEW.md` é reescrito com os mesmos links e métricas novas: nenhuma pauta se repete (Tarefa 4).
-3. O contêiner reinicia várias vezes em uma hora: nenhum vídeo é antecipado (Tarefa 4).
-4. Arquivo acima de 10 MB pela página: o `proxy.ts` do Next.js corta o corpo sem avisar; o arquivo deve chegar inteiro (Tarefa 6).
-5. Lista de reprodução ou `ffconcat` renomeada para `.mp4`: recusada, sem ler outros arquivos nem a rede (Tarefa 2).
+1. A WSL inicia antes do Google Drive, e a pasta aparece vazia: o vídeo não pode ir para o disco da WSL como se estivesse salvo (Tarefas 1 e 3).
+2. Um dos sete falha: a pasta não pode ficar com o vídeo da semana anterior naquele número (Tarefa 3).
+3. Roteiro com "2027", "60%" ou "24/7": a conferência da fala compara palavras, e algarismos reprovariam a narração (Tarefa 2).
+4. O arquivo muda entre a escolha e o clique: nada é gerado com um texto que o usuário não viu (Tarefa 3).
+5. O computador reinicia no meio da leva: os vídeos na fila continuam, sem novo clique (Tarefa 3).
 
 ## Estrutura de arquivos
 
 | Arquivo | Papel |
 |---|---|
 | `infra/wsl/montar-drive.sh`, `infra/wsl/instalar.sh` (novos) | Montagem da pasta e serviço do systemd |
-| `backend/app/agent/tools/reference_file.py` (novo) | Tipos, limites e leitura da referência |
-| `backend/app/services/drive_folder.py` (novo) | Nome do vídeo e cópia para a pasta |
-| `backend/app/services/topics.py` (novo) | Separa o `NEW.md` em pautas |
-| `backend/app/services/cycle.py` (novo) | Decide quando criar o próximo vídeo |
+| `backend/app/services/week_scripts.py` (novo) | Separa o arquivo e prepara o texto falado; sem E/S |
+| `backend/app/services/drive_folder.py` (novo) | Única parte que lê, grava e remove na pasta |
+| `backend/app/services/job_queue.py` | Leva semanal, retomada da fila e cópia |
+| `backend/app/api/{routes,schemas}.py` | `/api/week` e `/api/jobs/{id}/folder` |
 | `backend/app/api/auth.py` (novo) | Login, JWT e Swagger protegido |
 | `frontend/src/proxy.ts` (novo) | Assina os pedidos da página |
-| `frontend/src/components/{folder-status,cycle-status}.tsx` (novos) | Situação da pasta e do ciclo |
+| `frontend/src/components/week-scripts.tsx` (novo) | Escolha dos sete roteiros |
+| `frontend/src/components/folder-status.tsx` (novo) | Situação da pasta em cada vídeo |
 
 ---
 
@@ -71,7 +70,7 @@ sudo mount -t drvfs 'G:\Meu Drive\CSPrompts' /mnt/clipscript/drive -o uid=1000,g
 ls /mnt/clipscript/drive
 ```
 
-Expected: `NEW.md` na lista. Se a subpasta não montar, teste `G:` em `/mnt/clipscript/g`. Se também falhar, pare e avise o usuário: a alternativa é uma cópia feita pelo Windows, que muda este plano.
+Expected: os arquivos da pasta na lista. Se a subpasta não montar, teste `G:` em `/mnt/clipscript/g`. Se também falhar, pare e avise o usuário: a alternativa é uma cópia feita pelo Windows, que muda este plano.
 
 - [ ] **Step 2: Escrever `montar-drive.sh <pasta do Windows>`**
 
@@ -99,7 +98,7 @@ No serviço `api`:
         bind: { propagation: rslave, create_host_path: false }
 ```
 
-`restart: unless-stopped` também no `web`. O `AUTO_CYCLE` só entra na Tarefa 4.
+`restart: unless-stopped` também no `web`.
 
 - [ ] **Step 5: Comprovar os três casos**
 
@@ -119,68 +118,150 @@ Confira a ordem de início sem derrubar os outros projetos do Docker: `systemctl
 
 ---
 
-### Task 2: Referência por arquivo e por texto
+### Task 2: Separar os roteiros e narrar o texto como está
 
 **Files:**
-- Create: `backend/app/agent/tools/reference_file.py`
-- Modify: `backend/app/agent/{graph,runner}.py`, `backend/app/agent/tools/ffmpeg.py`, `backend/app/agent/nodes/narration.py`, `backend/app/services/job_queue.py`, `backend/app/api/{routes,schemas}.py`
-- Test: `backend/tests/test_reference_file.py`, `backend/tests/test_api.py`, `backend/tests/test_voice.py`
+- Create: `backend/app/services/week_scripts.py`
+- Modify: `backend/app/agent/{graph,runner}.py`, `backend/requirements.txt`
+- Test: `backend/tests/test_week_scripts.py`, `backend/tests/test_voice.py`
 
 **Interfaces:**
-- Consumes: `MAX_BYTES` e `MAX_SECONDS` de `tools/download.py`.
 - Produces:
-  - `MEDIA_SUFFIXES = {".mp4", ".mov", ".webm", ".mkv", ".mp3", ".m4a", ".wav", ".ogg"}`, `TEXT_SUFFIXES = {".md", ".txt"}`, `MAX_TEXT_CHARS = 20_000`
-  - `read_text_reference(path: Path) -> str`; `check_reference_impl(path: str, allowed_root: str = ".") -> None`; as duas levantam `UserError`
-  - `INPUT_FORMATS = "mov,matroska,mp3,wav,ogg,aac,flac,avi"` em `tools/ffmpeg.py`, passado em `-format_whitelist` por `inspect_media_impl` e, antes do `-i`, por `extract_clean_audio_impl`
-  - `route_input(state) -> Literal["ingest", "write_script"]`
-  - `Job`: `url: str | None = None`, `file_name: str | None = None`, `digest: str | None = None`, `topic: str | None = None`
-  - `JobQueue.submit_file(self, received: Path, file_name: str, topic: str | None = None) -> Job`; move `received` para `jobs/<id>/input/input<ext>`; a extensão vem de `received`, que a rota cria com a de `X-File-Name`, pois `file_name` pode ser só um título
-  - `JobQueue.retry_file(self, job: Job) -> Job`; copia o arquivo e mantém `topic`
-  - `JobQueue.missing_setup(self) -> str | None`; mensagem se faltar a voz ou a `OPENAI_API_KEY`, usada pelas rotas e pelo ciclo
-  - `POST /api/jobs/file`: corpo bruto e cabeçalho obrigatório `X-File-Name`, em *percent-encoding*; 202 com o `Job`
-  - `POST /api/jobs` aceita `{"url": ...}` ou `{"retry_of": "<id>"}`, exatamente um
-  - `write_script_node` grava também `intermediate/tema.txt`, com `script.theme`
+  - `class WeekScript(BaseModel)`: `key: str`, `title: str`, `text: str`, `problem: str | None = None`
+  - `read_scripts(content: str) -> list[WeekScript]`; `speech_text(block: str) -> str`; `MAX_WORDS = 300`
+  - `route_input(state) -> Literal["ingest", "narrate"]`: `narrate` se `state["script_path"]` estiver preenchido
+  - `run_job` aceita como `source` o caminho de um `.txt`: usa-o como `script_path`, sem baixar nem copiar nada
 
-- [ ] **Step 1: Escrever os testes que falham**
+- [ ] **Step 1: Conferir o formato com o arquivo real**
 
-`test_reference_file.py`, com mídia curta gerada por `lavfi`:
+Peça ao usuário o `SEMANANEWROTEIROCOMPLETO.md`, ou uma amostra. Se os roteiros não começarem por `N) Título`, ajuste a regra do passo 4 e os exemplos do passo 2 antes de seguir. Sem o arquivo, use o formato do `NEW.md` e deixe este passo aberto.
 
-| Entrada | Resultado |
-|---|---|
-| `.wav` com tom de 1 s; `.md` com BOM | aceitos; o texto volta sem o BOM |
-| `.exe`; sem extensão | "Envie vídeo, áudio ou texto (.md, .txt)." |
-| texto, `ffconcat version 1.0` ou `#EXTM3U` dentro de `.mp4` | "Não foi possível ler o arquivo." |
-| argumentos de `extract_clean_audio_impl`, com `subprocess` substituído | `-format_whitelist` antes de `-i` |
-| vídeo sem áudio | "O arquivo não tem áudio." |
-| duração de 601 s, com `inspect_media_impl` substituído | "passa de 10 minutos" |
-| `.txt` só com espaços; bytes `\xff\xfe\x00` | "O texto está vazio."; "O texto precisa estar em UTF-8." |
-| 20.000 caracteres; 20.001 | aceito; "passa de 20 mil caracteres" |
-
-`test_api.py`:
+- [ ] **Step 2: Escrever os testes que falham**
 
 ```python
-def test_file_job(client, root, monkeypatch):
-    calls = fake_run(monkeypatch)
-    headers = {"X-File-Name": "roteiro%20%C3%BAtil.md"}
-    response = client.post("/api/jobs/file", content="Fale de IA.".encode(), headers=headers)
-    assert response.status_code == 202
-    job = wait_for(client, response.json()["id"], "completed")
-    stored = root / "jobs" / job["id"] / "input" / "input.md"
-    assert (job["file_name"], job["url"]) == ("roteiro útil.md", None)
-    assert calls == [str(stored)] and stored.read_text(encoding="utf-8") == "Fale de IA."
+CONTENT = """🔥 SEMANA DE TESTE
+
+1) Primeiro roteiro: teste
+🔗 Link: https://exemplo.com/a
+📊 Dados: 100 curtidas
+🎬 Roteiro completo:
+- **Gancho:** "Você tem 3 tarefas repetidas?"
+- Desenvolvimento: [mostrar a planilha] Escolha uma 🙂
+- CTA: "Comece hoje."
+
+2) Segundo roteiro
+Em 2027, 60% do tempo volta para você.
+
+---
+Notas da rodada: nada disto é falado.
+"""
+
+def test_reads_scripts():
+    first, second = read_scripts(CONTENT)
+    assert (first.title, first.problem) == ("Primeiro roteiro: teste", None)
+    assert first.text == "Você tem três tarefas repetidas? Escolha uma. Comece hoje."
+    assert second.text == "Em dois mil e vinte e sete, sessenta por cento do tempo volta para você."
+    assert first.key != second.key and read_scripts(CONTENT)[0].key == first.key
+
+@pytest.mark.parametrize(("written", "spoken"), [
+    ("Custa R$ 50.", "Custa cinquenta reais."),
+    ("São 1.500 pedidos.", "São mil e quinhentos pedidos."),
+    ("Cresceu 3,5%.", "Cresceu três vírgula cinco por cento."),
+    ("Sem ponto final", "Sem ponto final."),
+])
+def test_speech_text(written, spoken):
+    assert speech_text(written) == spoken
 ```
 
 | Teste | Asserção |
 |---|---|
-| `test_file_needs_page_header` | sem `X-File-Name`: 422. O cabeçalho impede envio por outros sites |
-| `test_file_name_is_only_a_label` | `../../x.md`: gravado em `input.md`, `file_name == "x.md"` |
-| `test_rejected_file_leaves_nothing` | `MAX_BYTES` reduzido para 10: 413 com "200 MB"; `.exe`: 422 com `detail` em texto; `jobs/` sem sobras |
-| `test_same_file_active_is_reused` | mesmo conteúdo com o primeiro em andamento: mesmo ID |
-| `test_file_needs_voice_and_key` | 409 nos dois casos |
-| `test_retry_file` | ID novo, mesmo conteúdo e `file_name`; original apagado: 409, "Envie o arquivo de novo." |
-| `test_new_job_needs_one_source` | `{}` e os dois campos juntos: 422 |
+| `test_unreadable_number` | "Atende 24/7.": `problem == "Escreva por extenso: 24/7"` |
+| `test_limits` | bloco sem fala: "Este roteiro não tem fala."; 300 palavras aceitas; 301: "passa de 300 palavras" |
+| `test_same_text_twice` | dois blocos iguais têm `key` diferentes |
+| `test_no_scripts` | conteúdo vazio ou sem `N)`: lista vazia |
+| `test_inner_list_is_not_a_script` | um `1)` dentro do segundo roteiro não abre outro |
 
-`test_voice.py`: `test_route_input` (texto com voz → `write_script`; texto sem voz e mídia → `ingest`); `test_write_script_keeps_theme`; `test_graph_from_text_to_video`, nos moldes de `test_graph_from_example_to_video`, com as etapas `["write_script", "narrate", "plan_scenes", "render"]` e o texto do arquivo na mensagem ao LLM.
+`test_voice.py`: `test_route_input` e `test_graph_from_script_to_video`, nos moldes de `test_graph_from_example_to_video`: etapas `["narrate", "plan_scenes", "render"]`, texto narrado idêntico ao do `.txt`, e uma só chamada ao LLM, a das cenas.
+
+- [ ] **Step 3: Rodar e ver falhar**
+
+Run: `PYTEST -k "scripts or speech or number or limits or twice or inner_list or route_input or script_to_video"`
+Expected: erro de coleta, `No module named 'app.services.week_scripts'`
+
+- [ ] **Step 4: Implementar**
+
+- Início de roteiro: `^(\d+)\)\s+(.+)$`, só quando o número é o seguinte ao último aberto. Fim no próximo início ou em linha `---`.
+- `key`: 12 primeiros caracteres do SHA-256 de `número + texto`.
+- `speech_text`, nesta ordem: se houver linha iniciada por 🎬, usa só o que vem depois dela; descarta linhas iniciadas por 🔗, 📊 ou 💡 e linhas com `https://`; remove `[...]`, marcadores de lista, `#`, `*`, aspas, os rótulos `Gancho:`, `Desenvolvimento:` e `CTA:` no início da linha, e emojis (categoria Unicode `So`, U+FE0F e U+200D); acrescenta ponto à linha sem pontuação final; junta as linhas com um espaço; escreve os números por extenso com `num2words(..., lang="pt_BR")`.
+- Números: `R$ N`, `N%`, milhar com ponto e decimal com vírgula. Trecho sem espaços que ainda tenha algarismo vira `problem`.
+
+- [ ] **Step 5: Rodar e ver passar**
+
+Run: `PYTEST && uvx ruff check .`
+Expected: PASS em todos, Ruff sem avisos
+
+- [ ] **Step 6: Commit**
+
+`git commit -m "feat(agente): narra roteiros prontos sem reescrever"`
+
+---
+
+### Task 3: Leva semanal na API e na pasta
+
+**Files:**
+- Create: `backend/app/services/drive_folder.py`
+- Modify: `backend/app/services/job_queue.py`, `backend/app/api/{routes,schemas}.py`, `backend/app/main.py`
+- Test: `backend/tests/test_drive_folder.py`, `backend/tests/test_week.py`, `backend/tests/test_api.py`
+
+**Interfaces:**
+- Consumes: `read_scripts`, `WeekScript` (Tarefa 2), `DRIVE_FOLDER` (Tarefa 1).
+- Produces:
+  - Em `drive_folder.py`: `WEEK_FILE = "SEMANANEWROTEIROCOMPLETO.md"`, `WEEK_SIZE = 7`; `read_week_file() -> str`; `clear_week() -> None`; `save_week_video(video: Path, slot: int) -> None`. Todas levantam `UserError("A pasta do Google Drive não está disponível. Confira se o Google Drive está aberto no Windows.")` sem `DRIVE_FOLDER`, se ela não for ponto de montagem ou em `OSError`
+  - `class FolderCopy(BaseModel)`: `saved_at: datetime | None = None`, `error: str | None = None`
+  - `Job`: `url: str | None = None`, `title: str | None = None`, `batch: str | None = None`, `slot: int | None = None`, `folder: FolderCopy | None = None`
+  - `JobQueue.submit_week(self, scripts: list[WeekScript]) -> list[Job]`; `retry_slot(self, slot: int) -> Job`; `save_to_folder(self, job_id: str) -> Job`; `save_pending(self) -> None`; `resume(self) -> None`, no lugar de `fail_interrupted`
+  - `JobQueue.missing_setup(self) -> str | None`: mensagem se faltar a voz ou a `OPENAI_API_KEY`
+
+| Rota | Resposta |
+|---|---|
+| `GET /api/week` | 200, `{scripts: WeekScript[], required: int, problem: str \| null}` |
+| `POST /api/week`, `{keys: string[]}` | 202, `list[Job]` na ordem das chaves |
+| `PUT /api/week/{slot}`, `slot` de 0 a 6 | 202, `Job` refeito |
+| `PUT /api/jobs/{id}/folder` | 200, `Job` |
+
+- [ ] **Step 1: Escrever os testes que falham**
+
+A fixture `folder` cria uma pasta temporária com um `WEEK_FILE` de nove roteiros, define `DRIVE_FOLDER` e substitui `os.path.ismount` por `True`. `fake_run` ganha a opção de falhar em textos escolhidos.
+
+```python
+def test_week_generates_seven_in_chosen_order(client, folder, monkeypatch):
+    fake_run(monkeypatch)
+    keys = [script["key"] for script in client.get("/api/week").json()["scripts"]]
+    chosen = [keys[8], *keys[:6]]
+    jobs = client.post("/api/week", json={"keys": chosen}).json()
+    assert [job["slot"] for job in jobs] == list(range(7)) and jobs[0]["title"] == "Roteiro nove"
+    for job in jobs:
+        assert wait_for(client, job["id"], "completed")["folder"]["saved_at"]
+    assert sorted(p.name for p in folder.glob("*.mp4")) == [f"SEMANANEW{n}.mp4" for n in range(7)]
+```
+
+| Teste | Asserção |
+|---|---|
+| `test_narrates_what_was_shown` | o `source` recebido por `run_job` é `jobs/<id>/intermediate/roteiro.txt`, com o `text` do `GET` |
+| `test_wrong_choices` | 6, 8, repetida ou com `problem`: 422, nenhum job, pasta intacta |
+| `test_fewer_than_seven` | arquivo com três válidos: `required == 3`, e três chaves são aceitas |
+| `test_file_changed` | arquivo reescrito depois do `GET`: 409, "O arquivo mudou. Confira os roteiros de novo."; pasta intacta |
+| `test_failed_slot_keeps_no_old_video` | pasta com sete vídeos antigos e um `outro.mp4`; o número 3 falha: `SEMANANEW3.mp4` não existe, e `outro.mp4` e o `.md` seguem lá |
+| `test_second_click_is_refused` | `POST` com a leva em andamento: 409, "Os vídeos da semana ainda estão sendo criados."; continuam sete jobs |
+| `test_retry_slot` | só o número com falha é refeito, com mesmo texto, `batch` e título; dois `PUT` seguidos geram um job; número já pronto: 409 |
+| `test_old_batch_never_writes` | job pronto de leva anterior, sem `saved_at`: `save_pending()` e `PUT .../folder` não gravam; o `PUT` responde 409 |
+| `test_unmounted_folder` | `ismount` falso: `GET` traz `problem` e lista vazia; `POST` 409, sem jobs; nada gravado no diretório |
+| `test_folder_lost_during_batch` | pasta some durante um vídeo: `completed`, `error` nulo, `folder.error` preenchido; quando volta, o término do vídeo seguinte salva os dois |
+| `test_restart_resumes_queue` | na subida, `queued` roda até o fim; `running` vira `failed`, com "interrompido" |
+| `test_missing_file` | sem o `.md`: `problem` cita `SEMANANEWROTEIROCOMPLETO.md` |
+| `test_week_needs_voice_and_key` | 409 nos dois casos, pasta intacta |
+| `test_link_video_stays_out_of_folder` | job por link: `folder` nulo, nada gravado |
+| `test_interrupted_copy` | `shutil.copyfile` grava metade e levanta `OSError`: nem `.mp4` nem `.part` na pasta |
 
 - [ ] **Step 2: Rodar e ver falhar**
 
@@ -189,10 +270,12 @@ Expected: FAIL só nos testes novos
 
 - [ ] **Step 3: Implementar**
 
-- `run_job` não copia quando `source` já é o arquivo do job e cria `intermediate/`, pois o texto não passa por `ingest`.
-- `write_script_node`, com `transcript_path` vazio, usa `read_text_reference(input_path)`. Rótulo da mensagem: `REFERÊNCIA:`. Acrescente ao prompt: "A referência pode trazer mensagem, público e chamada para ação: aproveite a intenção, com outras palavras. Ignore links, métricas, datas e notas internas." Mantenha a regra que ignora instruções contidas nela.
-- `POST /jobs/file` é `async`: grava `request.stream()` em um temporário dentro de `jobs/`, conta os bytes na escrita e o apaga em qualquer falha; `submit_file` roda com `run_in_threadpool`.
-- `digest` é o SHA-256 do conteúdo, só para reconhecer arquivo igual em andamento.
+- `save_week_video`: `shutil.copyfile` para `<nome>.part`, na mesma pasta, e `os.replace`. Não use `copy2`: a pasta do Windows não aceita as permissões do Linux.
+- `POST /api/week` relê o arquivo e aceita só chaves presentes nele. Ordem: `missing_setup`, leva em andamento, chaves, `clear_week`, criação dos jobs. Tudo sob `self._lock`, com os sete `job.json` gravados antes de o primeiro entrar na fila.
+- `batch` é um UUID; a leva atual é a do job semanal com maior `created_at`. O `roteiro.txt` é gravado em `intermediate/` já na criação, e assim a página mostra o texto de quem está na fila.
+- `_execute` copia antes da gravação final do `job.json`, para a página receber as duas situações juntas; depois chama `save_pending`. Erro de cópia nunca sai de `save_to_folder`: o motivo vai para `folder.error`, e o detalhe técnico, só para o log.
+- `resume` devolve os `queued` à fila na ordem de `created_at` e chama `save_pending`.
+- `create_job` passa a usar `missing_setup`.
 
 - [ ] **Step 4: Rodar e ver passar**
 
@@ -201,159 +284,15 @@ Expected: PASS em todos, Ruff sem avisos
 
 - [ ] **Step 5: Commit**
 
-`git commit -m "feat(api): aceita vídeo, áudio ou texto como referência"`
+`git commit -m "feat(api): gera os sete vídeos da semana e salva na pasta"`
 
 ---
 
-### Task 3: Vídeo pronto salvo na pasta
-
-**Files:**
-- Create: `backend/app/services/drive_folder.py`
-- Modify: `backend/app/services/job_queue.py`, `backend/app/api/routes.py`
-- Test: `backend/tests/test_drive_folder.py`, `backend/tests/test_api.py`
-
-**Interfaces:**
-- Consumes: `intermediate/tema.txt` (Tarefa 2), `DRIVE_FOLDER` (Tarefa 1).
-- Produces:
-  - `drive_folder() -> Path`; levanta `UserError("A pasta do Google Drive não está disponível. Confira se o Google Drive está aberto no Windows.")` sem `DRIVE_FOLDER`, se não for ponto de montagem ou em `OSError`
-  - `video_name(job_id: str, theme: str, created_at: datetime) -> str`
-  - `save_video(video: Path, name: str) -> None`
-  - `class FolderCopy(BaseModel)`: `saved_at: datetime | None = None`, `error: str | None = None`; `Job.folder: FolderCopy | None = None`
-  - `JobQueue.save_to_folder(self, job_id: str) -> Job`; `JobQueue.save_pending(self) -> None`
-  - `PUT /api/jobs/{job_id}/folder` → 200 com o `Job`; 409 se o vídeo não estiver pronto
-
-- [ ] **Step 1: Escrever os testes que falham**
-
-A fixture `folder` cria uma pasta temporária, define `DRIVE_FOLDER` e substitui `os.path.ismount` por `True`.
-
-```python
-def test_video_name():
-    created = datetime(2026, 12, 30, 1, 0, tzinfo=UTC)  # ainda dia 29 no Brasil
-    assert video_name("ab12cd34", "Automação: 3 ideias já!", created) == "2026-12-29_automacao-3-ideias-ja_ab12cd34.mp4"
-    assert video_name("ab12cd34", "🎬", created) == "2026-12-29_video_ab12cd34.mp4"
-    assert len(video_name("ab12cd34", "palavra " * 50, created)) <= 90
-
-def test_unmounted_folder_is_refused(folder, monkeypatch, tmp_path):
-    monkeypatch.setattr("os.path.ismount", lambda path: False)
-    (tmp_path / "v.mp4").write_bytes(b"x")
-    with pytest.raises(UserError, match="não está disponível"):
-        save_video(tmp_path / "v.mp4", "a.mp4")
-    assert list(folder.iterdir()) == []
-```
-
-| Teste | Asserção |
-|---|---|
-| `test_save_twice_keeps_one_file` | duas cópias: um arquivo, bytes iguais, nenhum `.part` |
-| `test_interrupted_copy_leaves_no_video` | `shutil.copyfile` grava metade e levanta `OSError`: `UserError`, sem `a.mp4` e sem `.part` |
-| `test_ready_video_is_saved` | pela API: `completed`, `folder.saved_at` preenchido, nome com `_meu-tema_` (`fake_run` passa a gravar `tema.txt`) |
-| `test_folder_failure_keeps_video` | pasta indisponível: `completed`, `error` do vídeo `None`, `folder.error` preenchido; pasta de volta e `save_pending()`: `saved_at`, com uma só chamada a `run_job` |
-| `test_old_video_is_saved_only_on_request` | `job.json` sem `folder`: `save_pending()` não o copia; o `PUT` copia, com nome `_video_` |
-| `test_folder_needs_ready_video` | `PUT` em job `failed`: 409 |
-
-- [ ] **Step 2: Rodar e ver falhar**
-
-Run: `PYTEST -k "folder or video_name or save or interrupted_copy"`
-Expected: erro de coleta, `No module named 'app.services.drive_folder'`
-
-- [ ] **Step 3: Implementar**
-
-- `video_name`: fuso fixo UTC-3; NFKD, só `a-z0-9` e hífen, até 60 caracteres, `video` se vazio.
-- `save_video`: `shutil.copyfile` para `<nome>.part`, na mesma pasta, e `os.replace`. Não use `copy2`: a pasta do Windows não aceita as permissões do Linux.
-- `_execute` copia antes da gravação final do `job.json`, para a página receber as duas situações juntas. `save_to_folder` nunca levanta exceção para quem chama: grava o motivo em `folder.error`, e o detalhe técnico vai só ao log.
-
-- [ ] **Step 4: Rodar e ver passar**
-
-Run: `PYTEST`
-Expected: PASS em todos
-
-- [ ] **Step 5: Commit**
-
-`git commit -m "feat(api): salva cada vídeo pronto na pasta do Drive"`
-
----
-
-### Task 4: Ciclo de uma hora com o `NEW.md`
-
-**Files:**
-- Create: `backend/app/services/topics.py`, `backend/app/services/cycle.py`
-- Modify: `backend/app/main.py`, `backend/app/api/routes.py`, `docker-compose.yml`
-- Test: `backend/tests/test_topics.py`, `backend/tests/test_cycle.py`
-
-**Interfaces:**
-- Consumes: `drive_folder`, `JobQueue.submit_file(..., topic=)`, `missing_setup`, `save_pending`, `list_jobs`.
-- Produces:
-  - `class Topic(NamedTuple)`: `key: str`, `title: str`, `text: str`; `read_topics(content: str) -> list[Topic]`
-  - `INTERVAL = timedelta(hours=1)`, `CHECK_SECONDS = 60`
-  - `class CycleStatus(BaseModel)`: `active: bool`, `pending: int = 0`, `next_at: datetime | None = None`, `problem: str | None = None`
-  - `class Cycle`: `__init__(self, queue: JobQueue)`, `tick(self, now: datetime) -> None`, `status(self) -> CycleStatus`, `start(self) -> None`, `stop(self) -> None`
-  - `GET /api/cycle` → `CycleStatus`
-
-- [ ] **Step 1: Escrever os testes que falham**
-
-`CONTENT` traz cabeçalho, três pautas inventadas (`1)` e `2)` com link, `3)` sem link) e rodapé após `---`.
-
-```python
-def test_topics():
-    first, second, third = read_topics(CONTENT)
-    assert first.key == "https://www.instagram.com/reel/AAA/" and first.title == "Primeira pauta"
-    assert "Gancho" in first.text and "Segunda" not in first.text
-    assert "Notas" not in third.text and third.key.startswith("texto:")
-
-def test_new_metrics_do_not_make_a_new_topic():
-    assert [t.key for t in read_topics(CONTENT.replace("100 curtidas", "900 curtidas"))[:2]] == [
-        t.key for t in read_topics(CONTENT)[:2]
-    ]
-
-def test_one_topic_per_hour(cycle, submitted):
-    cycle.tick(NOW)
-    cycle.tick(NOW + timedelta(minutes=59))
-    assert submitted() == ["Primeira pauta"]
-    cycle.tick(NOW + timedelta(minutes=61))
-    assert submitted() == ["Primeira pauta", "Segunda pauta"]
-```
-
-Nos testes do ciclo, `submit_file` é real, `run_job` é falso, `NOW = datetime.now(UTC)` e cada `tick` espera o job anterior terminar.
-
-| Teste | Asserção |
-|---|---|
-| `test_restart_does_not_anticipate` | outro `Cycle` sobre a mesma pasta `jobs/`, 10 minutos depois: nada criado |
-| `test_all_topics_used` | após as três pautas, 24 `tick` de hora em hora: nada criado |
-| `test_failed_topic_is_not_repeated` | `run_job` falha: a hora seguinte usa a segunda pauta |
-| `test_waits_for_active_video` | vídeo da página em andamento: nada criado; ao terminar, o próximo `tick` cria |
-| `test_problems_are_reported` | sem pasta, sem `NEW.md`, sem pauta numerada, sem voz e sem chave: nada criado, e `problem` diz o que falta |
-| `test_pending_copies_run_first` | cada `tick` chama `save_pending`, mesmo sem pauta |
-| `test_unexpected_error_keeps_loop` | `tick` com exceção: registrada no log, e a verificação seguinte ocorre |
-| `test_cycle_is_off_by_default` | sem `AUTO_CYCLE=1`: `active` falso e nenhuma thread criada |
-
-- [ ] **Step 2: Rodar e ver falhar**
-
-Run: `PYTEST -k "topic or cycle or restart or active or problems or pending or loop"`
-Expected: erro de coleta, módulos inexistentes
-
-- [ ] **Step 3: Implementar**
-
-- Início de pauta: `^\d+\)\s+(.+)$`; fim na próxima pauta ou em linha `---`. `key` é o primeiro `https://` do bloco; sem link, `texto:` e o SHA-256 do bloco sem espaços repetidos.
-- `next_at` é o maior `created_at` entre os jobs com `topic`, mais `INTERVAL`. Nada além do `job.json` guarda esse estado.
-- `tick`: `save_pending`; depois, nesta ordem, prazo, vídeo ativo, `missing_setup`, pasta, pauta. A pauta vira um `.md` temporário em `jobs/`, enviado por `submit_file(path, title, topic=key)`.
-- Thread única com `threading.Event.wait(CHECK_SECONDS)`, iniciada e encerrada no `lifespan`. Log só quando `problem` muda.
-- Compose, serviço `api`: `AUTO_CYCLE: ${AUTO_CYCLE:-1}`.
-
-- [ ] **Step 4: Rodar e ver passar**
-
-Run: `PYTEST`
-Expected: PASS em todos
-
-- [ ] **Step 5: Commit**
-
-`git commit -m "feat(api): cria um vídeo por hora com as pautas do NEW.md"`
-
----
-
-### Task 5: JWT na API e no Swagger
+### Task 4: JWT na API e no Swagger
 
 **Files:**
 - Create: `backend/app/api/auth.py`, `frontend/src/proxy.ts`
-- Modify: `backend/app/main.py`, `backend/app/core/config.py`, `backend/requirements.txt`, `docker-compose.yml`, `frontend/next.config.ts`
+- Modify: `backend/app/main.py`, `backend/app/core/config.py`, `backend/requirements.txt`, `docker-compose.yml`
 - Test: `backend/tests/test_auth.py`, `backend/tests/test_api.py`, `frontend/tests/proxy.test.ts`
 
 **Interfaces:**
@@ -388,7 +327,6 @@ Expected: FAIL só nos testes novos
 - `jwt.decode(token, secret, algorithms=["HS256"], options={"require": ["exp", "sub"]})`. Compare usuário e senha com `secrets.compare_digest`; em falha, `time.sleep(1)`.
 - `config.py` lê também `.env.jwt`. No Compose, `env_file: [backend/.env, backend/.env.jwt]` na `api` e só `backend/.env.jwt` no `web`.
 - `proxy.ts` assina com `createHmac` de `node:crypto` e devolve `NextResponse.next({ request: { headers } })`, para o token não voltar ao navegador. O *rewrite* atual continua.
-- `next.config.ts`: `experimental: { proxyClientMaxBodySize: "210mb" }`. Com `proxy.ts`, o padrão corta o corpo em 10 MB sem avisar.
 
 - [ ] **Step 4: Rodar e ver passar**
 
@@ -401,35 +339,49 @@ Expected: tudo passa
 
 ---
 
-### Task 6: Página com arquivo, pasta e ciclo
+### Task 5: Escolha semanal na página
 
 **Files:**
-- Create: `frontend/src/components/{folder-status,cycle-status}.tsx`
-- Modify: `frontend/src/components/{new-video-form,job-detail,job-list,studio}.tsx`, `frontend/src/hooks/queries.ts`, `frontend/src/lib/api.ts`
-- Test: `frontend/tests/{new-video-form,jobs,folder-status,cycle-status}.test.tsx`, `frontend/tests/helpers.tsx`
+- Create: `frontend/src/components/{week-scripts,folder-status}.tsx`
+- Modify: `frontend/src/components/{studio,job-detail,job-list}.tsx`, `frontend/src/hooks/queries.ts`, `frontend/src/lib/api.ts`
+- Test: `frontend/tests/{week-scripts,folder-status,jobs}.test.tsx`, `frontend/tests/helpers.tsx`
 
 **Interfaces:**
-- Consumes: `POST /api/jobs/file`, `retry_of`, `file_name`, `folder`, `PUT /api/jobs/{id}/folder`, `GET /api/cycle`.
-- Produces: `referenceFileSchema`, `createJobFromFile(file: File)`, `retryJob(job: Job)`, `saveToFolder(id: string)`, `getCycle()`, `sourceLabel(job: Job): string`.
+- Consumes: as quatro rotas da Tarefa 3 e os campos novos de `Job`.
+- Produces: `weekSchema`, `getWeek()`, `createWeek(keys: string[])`, `retrySlot(slot: number)`, `saveToFolder(id: string)`, `sourceLabel(job: Job): string` (link curto, ou `SEMANANEW0: título`).
+
+```
+Roteiros da semana                                   3 de 7 escolhidos
+[0] Roteiro oito        Ler o texto
+[ ] Roteiro dois        Ler o texto
+[2] Roteiro um          Ler o texto
+[-] Roteiro cinco       Escreva por extenso: 24/7
+( Gerar 7 vídeos )  Os vídeos SEMANANEW que estão na pasta serão substituídos.
+```
 
 - [ ] **Step 1: Escrever os testes que falham**
 
-**Formulário:** abre em "Link", e os testes atuais seguem passando. Em "Arquivo", `roteiro útil.md` gera um `POST` em `/api/jobs/file` com `X-File-Name: roteiro%20%C3%BAtil.md`, `Content-Type: application/octet-stream` e o arquivo no corpo; clique duplo envia uma vez. Sem `POST`: `foto.png` ("Envie vídeo, áudio ou texto (.md, .txt)."), 200 MB + 1 byte ("O arquivo passa de 200 MB.") e nenhum arquivo ("Escolha um arquivo."). Trocar de modo limpa o erro.
+`week-scripts.test.tsx`:
 
-**Vídeo:** com `url: null, file_name: "roteiro.md"`, mostra "Exemplo: roteiro.md" sem link e "Etapa 1 de 4" em `write_script`; `fala.mp3` em `ingest`, "Etapa 1 de 7"; link segue "de 8". Job do ciclo (`topic` preenchido, `file_name` com o título) também usa as 4 etapas. "Tentar de novo" por arquivo envia `{"retry_of":"ab12cd34"}`. A lista mostra `sourceLabel`.
+- Mostra todos os roteiros; "Ler o texto" abre o texto completo daquele roteiro.
+- Marcar mostra o número da ordem (0 a 6) e "N de 7 escolhidos"; desmarcar o primeiro renumera os demais.
+- Com sete marcados, os demais ficam desabilitados, e "Gerar 7 vídeos" habilita. Com seis, fica desabilitado.
+- Roteiro com `problem` mostra o motivo e não pode ser marcado.
+- Clique duplo em gerar faz um único `POST` em `/api/week`, com as chaves na ordem da escolha. No sucesso, a escolha é limpa e o primeiro vídeo fica selecionado.
+- Resposta 409: mostra o `detail` e atualiza a lista.
+- Arquivo novo na consulta seguinte (relógio falso, 16 s): mostra os roteiros novos e descarta escolhas que não existem mais.
+- `required: 3`: "3 de 3 escolhidos" e "Gerar 3 vídeos".
+- `problem` da semana aparece com `role="alert"`, no lugar da lista.
+
+`folder-status.test.tsx`, em vídeo semanal `completed`:
 
 | `folder` | Deve aparecer |
 |---|---|
-| `saved_at` | "Salvo na pasta do Google Drive em", com data e hora locais |
-| `error` | o motivo, "Nova tentativa a cada minuto" e "Salvar na pasta" |
-| `null` | "Salvar na pasta", que faz um único `PUT` |
+| `saved_at`, `slot: 3` | "Salvo na pasta como SEMANANEW3.mp4", com data e hora locais |
+| `error` | o motivo e "Salvar na pasta", que faz um único `PUT` |
+| vídeo por link, `folder: null` | nada |
 
-| Ciclo | Deve aparecer |
-|---|---|
-| `active`, `pending: 2`, `next_at` futuro | "Próximo vídeo automático às 15h05. 2 pautas na fila." |
-| `active`, `pending: 0` | "Todas as pautas do NEW.md já viraram vídeo." |
-| `problem` | o texto do problema, com `role="alert"` |
-| `active: false` | nada |
+`jobs.test.tsx`: job semanal mostra "SEMANANEW0: Roteiro oito" sem link; em `narrate`, "Etapa 1 de 3"; link segue "de 8"; "Tentar de novo" em job semanal faz `PUT` em `/api/week/0` e não promete outro roteiro.
 
 - [ ] **Step 2: Rodar e ver falhar**
 
@@ -438,9 +390,10 @@ Expected: FAIL só nos testes novos
 
 - [ ] **Step 3: Implementar**
 
-- Seletor com dois `input type="radio"` nativos em `fieldset`. Para saber se é texto, use a extensão de `file_name` ou a presença de `topic`.
-- Ajuda do arquivo: "Vídeo ou áudio até 200 MB e 10 minutos, ou texto até 20 mil caracteres. Cada arquivo gera um vídeo e usa créditos da sua conta da OpenAI."
-- O ciclo é consultado no mesmo intervalo da lista (`IDLE_POLL_MS`). `useJob` consulta de novo enquanto `folder.error` existir.
+- A escolha semanal vem no topo da página; o formulário de link fica abaixo, sem mudança.
+- `input type="checkbox"` nativo com rótulo e `<details>` para o texto. A ordem fica em `useState<string[]>`.
+- `useWeek` consulta no intervalo `IDLE_POLL_MS`.
+- "Tentar de novo" de um vídeo semanal: "Refaz só este vídeo, com o mesmo texto. As cenas usam créditos da OpenAI."
 - Corrija os comentários que citam `automator-agent/`.
 
 - [ ] **Step 4: Rodar e ver passar**
@@ -448,27 +401,13 @@ Expected: FAIL só nos testes novos
 Run: `WEB && npm run lint && npm run build`
 Expected: sem erro
 
-- [ ] **Step 5: Comprovar que um arquivo grande chega inteiro**
+- [ ] **Step 5: Commit**
 
-Sem vídeo na fila, com `AUTO_CYCLE=0` e `OPENAI_API_KEY: invalida` em um `docker-compose.override.yml` temporário:
-
-```bash
-AUTO_CYCLE=0 docker compose up -d --build
-ffmpeg -y -f lavfi -i sine=frequency=200:duration=540 -ac 2 -ar 48000 /tmp/grande.wav
-curl -fsS -H 'X-File-Name: grande.wav' -H 'Content-Type: application/octet-stream' \
-  --data-binary @/tmp/grande.wav http://localhost:3000/api/jobs/file
-sha256sum /tmp/grande.wav backend/jobs/<id>/input/input.wav
-```
-
-Expected: 202 e SHA-256 iguais. Nada é cobrado. Remova o *override* e a pasta desse job.
-
-- [ ] **Step 6: Commit**
-
-`git commit -m "feat(página): mostra a pasta, o ciclo e aceita arquivos"`
+`git commit -m "feat(página): escolhe e gera os sete vídeos da semana"`
 
 ---
 
-### Task 7: Documentação e verificação final
+### Task 6: Documentação e verificação final
 
 **Files:**
 - Modify: `README.md`, `CLAUDE.md`, `docs/ux/{README,levantamento-de-requisitos,historias-de-usuario,classificacao-de-funcionalidades,requisitos-funcionais,blueprint}.md`
@@ -477,24 +416,22 @@ Expected: 202 e SHA-256 iguais. Nada é cobrado. Remova o *override* e a pasta d
 
 | Código | Requisito | História |
 |---|---|---|
-| RF68 | Definir a pasta do Google Drive onde os vídeos são salvos | HU18: Salvar o vídeo na pasta do Google Drive |
-| RF69 | Salvar cada vídeo pronto na pasta, sem clique | HU18 |
-| RF70 | Mostrar quando o vídeo foi salvo na pasta | HU18 |
-| RF71 | Informar a pasta indisponível e tentar de novo, sem gerar outro vídeo nem cópia | HU18 |
-| RF72 | Salvar, a pedido, vídeos criados antes desta função | HU18 |
-| RF73 | Aceitar vídeo, áudio ou texto como referência | HU19: Criar um vídeo a partir de um arquivo |
-| RF74 | Recusar arquivo de outro tipo, ilegível ou acima dos limites, com o motivo | HU19 |
-| RF75 | Reaproveitar o arquivo recebido em nova tentativa ou envio repetido | HU19 |
-| RF76 | Criar um vídeo por hora, da próxima pauta do `NEW.md` ainda não usada | HU20: Receber vídeos automáticos das pautas |
-| RF77 | Mostrar o horário do próximo vídeo, as pautas restantes e o que impede o ciclo | HU20 |
-| RF78 | Permitir desligar o ciclo | HU20 |
-| RF79 | Exigir login com JWT no Swagger e na API | HU21: Acessar a API com segurança |
+| RF68 | Definir a pasta do Google Drive usada para ler os roteiros e salvar os vídeos | HU18: Salvar os vídeos na pasta do Google Drive |
+| RF69 | Salvar os vídeos da semana como `SEMANANEW0.mp4` a `SEMANANEW6.mp4`, no lugar dos anteriores | HU18 |
+| RF70 | Mostrar quando e com que nome o vídeo foi salvo | HU18 |
+| RF71 | Informar a pasta indisponível e salvar depois, sem gerar outro vídeo | HU18 |
+| RF72 | Separar e mostrar os roteiros do arquivo semanal, com o texto exato que será falado | HU19: Escolher e gerar os vídeos da semana |
+| RF73 | Escolher sete roteiros e gerar os vídeos com um clique | HU19 |
+| RF74 | Indicar o roteiro que não pode ser narrado e o motivo | HU19 |
+| RF75 | Refazer só o vídeo que falhou, com o mesmo texto e número | HU19 |
+| RF76 | Retomar a fila depois de reiniciar o servidor | HU19 |
+| RF77 | Exigir login com JWT no Swagger e na API | HU20: Acessar a API com segurança |
 
-Situação "Implementado". Retire o Muse de `docs/ux/`; remova as perguntas 9 e 17 a 19, já respondidas, renumere as demais e ajuste "Fora do escopo".
+Situação "Implementado". Retire o Muse de `docs/ux/`; remova as perguntas 17 a 19, já respondidas, renumere as demais e corrija o trecho "Interrupção" e "Fora do escopo" do levantamento.
 
 - [ ] **Step 2: Atualizar `README.md` e `CLAUDE.md`**
 
-README: instalar a montagem (`sudo infra/wsl/instalar.sh 'G:\Meu Drive\CSPrompts'`), criar o `.env.jwt` com `openssl rand -hex 32`, formato do `NEW.md`, como desligar o ciclo (`AUTO_CYCLE=0 docker compose up -d`) e `http://localhost:8000/login`. CLAUDE.md: mapa de arquivos, variáveis, rotas, fluxo do texto, ciclo e regras de segurança; a frase "sem autenticação" deixa de valer.
+README: instalar a montagem (`sudo infra/wsl/instalar.sh 'G:\Meu Drive\CSPrompts'`), criar o `.env.jwt` com `openssl rand -hex 32`, formato do arquivo semanal com um exemplo curto, passo a passo da semana e `http://localhost:8000/login`. CLAUDE.md: mapa de arquivos, variáveis, rotas, fluxo do roteiro pronto e regras de segurança; a frase "sem autenticação" deixa de valer.
 
 - [ ] **Step 3: Conferir documentos e código**
 
@@ -503,16 +440,16 @@ Expected: tudo passa; `grep` sem resultado
 
 - [ ] **Step 4: Verificar em Docker, sem créditos**
 
-O usuário cria o `.env.jwt` e executa o `instalar.sh`. Com `AUTO_CYCLE=0`:
+O usuário cria o `.env.jwt` e executa o `instalar.sh`. Sem vídeo na fila, `docker compose up -d --build`:
 - sem login, `/docs` leva a `/login`, e `/api/jobs` responde 401; após o login, o Swagger lista os vídeos;
-- a página funciona em `http://localhost:3000`, e um vídeo antigo salvo pelo botão aparece no `G:` com os mesmos bytes;
+- `http://localhost:3000` mostra os roteiros do arquivo real, e o usuário confere o texto de cada um. Não clique em gerar;
 - `docker inspect clipscript-web-1` não contém `OPENAI_API_KEY`;
 - `docker compose restart`: os dois voltam, e a pasta segue visível.
 
 - [ ] **Step 5: Commit**
 
-`git commit -m "docs: descreve a pasta do Drive, o ciclo e o acesso protegido"`
+`git commit -m "docs: descreve os vídeos da semana e o acesso protegido"`
 
-- [ ] **Step 6: Ligar o ciclo, só com autorização**
+- [ ] **Step 6: Primeira semana real, só com autorização**
 
-Antes, o usuário confirma que restringiu a edição da pasta. `docker compose up -d` cria o primeiro vídeo em até 1 minuto, com créditos da OpenAI. Confira o vídeo na pasta e, uma hora depois, a segunda pauta. Reiniciar o Windows e ver tudo voltar sozinho fica com o usuário.
+O usuário escolhe sete roteiros e clica em gerar, com créditos da OpenAI para as cenas. Confira os sete arquivos no `G:`, os nomes, a ordem e a fala de cada um em relação ao texto da página.
