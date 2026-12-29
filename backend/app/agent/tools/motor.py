@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import logging
+import math
 import os
 import re
 import time
@@ -23,6 +24,10 @@ MIN_KEY_LENGTH = 32  # a rota que entrega a narração recusa chaves menores
 PROCESSING, COMPLETE, FAILED = 4, 1, -1
 # Sem conexão, HTTP inesperado, resposta que não é JSON ou sem os campos do contrato.
 BAD_RESPONSE = (httpx.HTTPError, ValueError, KeyError, TypeError)
+
+NO_SCENES = (
+    "Não foi possível buscar as cenas no Pexels. Confira a PEXELS_API_KEY ou tente de novo em uma hora."
+)
 
 
 def missing_motor_keys() -> str | None:
@@ -114,11 +119,53 @@ def _check(task: dict[str, Any]) -> None:
         if stage == "audio":
             raise UserError("O motor de vídeo não recebeu a narração. Confira a MOTOR_KEY.")
         if stage == "materials":
-            raise UserError(
-                "Não foi possível buscar as cenas no Pexels. "
-                "Confira a PEXELS_API_KEY ou tente de novo em uma hora."
-            )
+            raise UserError(NO_SCENES)
         raise UserError("O motor de vídeo não conseguiu montar as cenas. Tente de novo.")
+
+
+def _missing_scenes(client: httpx.Client, task: dict[str, Any], task_id: str, terms: list[str]) -> list[int]:
+    """Posições dos termos que ficaram sem cena.
+
+    O motor descarta o termo sem vídeo, adianta os seguintes e ainda dá a tarefa como pronta.
+    """
+    if len(set(terms)) == 1:
+        return []
+    try:
+        response = client.get(f"/api/v1/download/{task_id}/script.json")
+        response.raise_for_status()
+        found: list[str] = []
+        previous = -1
+        for source in response.json()["material_sources"]:
+            # Quando a posição recua, os termos começam a se repetir para completar a duração.
+            if source["keyword_position"] <= previous:
+                break
+            previous = source["keyword_position"]
+            found.append(source["search_term"])
+        if not found or not set(found) <= set(terms):
+            raise ValueError("cenas sem relação com os termos")
+        # O motor para de buscar quando as cenas cobrem o áudio: o termo que não apareceria não faz falta.
+        visible = math.ceil(task["audio_duration"] / CLIP_SECONDS)
+    except BAD_RESPONSE as error:
+        logger.warning("Não foi possível conferir as cenas da tarefa %s: %s", task_id, _describe(error))
+        return []
+
+    missing = []
+    for index, term in enumerate(terms[:visible]):
+        if found and found[0] == term:
+            found.pop(0)
+        else:
+            missing.append(index)
+    return missing
+
+
+def _fill_missing(terms: list[str], missing: list[int]) -> list[str]:
+    """Troca cada termo sem cena pelo vizinho mais próximo que teve; no empate, o anterior."""
+
+    def neighbor(index: int) -> str:
+        found = [i for i in range(len(terms)) if i not in missing and terms[i] != terms[index]]
+        return terms[min(found, key=lambda i: abs(i - index), default=index)]
+
+    return [neighbor(index) if index in missing else term for index, term in enumerate(terms)]
 
 
 def _download(client: httpx.Client, task_id: str, dst: Path) -> None:
@@ -149,10 +196,17 @@ def create_footage_video_impl(
     """Monta o vídeo com cenas reais no motor e grava o MP4 no caminho pedido."""
     dst = validate_safe_path(output_mp4, allowed_root)
     with motor_client() as client:
-        task_id = _create_task(client, job_id, script, terms)
-        try:
-            _check(_wait(client, task_id))
-            _download(client, task_id, dst)
-        finally:
-            _delete_task(client, task_id)
-    return str(dst)
+        for _ in range(2):
+            task_id = _create_task(client, job_id, script, terms)
+            try:
+                task = _wait(client, task_id)
+                _check(task)
+                missing = _missing_scenes(client, task, task_id, terms)
+                if not missing:
+                    _download(client, task_id, dst)
+                    return str(dst)
+            finally:
+                _delete_task(client, task_id)
+            logger.warning("Vídeo %s: sem cena nos trechos %s de %d", job_id, missing, len(terms))
+            terms = _fill_missing(terms, missing)
+    raise UserError(NO_SCENES)
