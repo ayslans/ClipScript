@@ -24,6 +24,7 @@ CAPTION_BOTTOM = 1420
 # Faixa que contém a legenda inteira, com o contorno.
 CAPTION_STRIP = (0, 1160, WIDTH, 1440)
 CAPTION_STROKE = 8
+MIN_CAPTION_FRAMES = 3
 RENDER_TIMEOUT = 1800
 BACKGROUND, TEXT, HIGHLIGHT = "#0F172A", "#F8FAFC", "#38BDF8"
 
@@ -59,6 +60,13 @@ def caption_groups(transcript: dict[str, Any]) -> list[dict[str, Any]]:
             or word["start"] - last[-1]["end"] > 0.6
         )
         groups.append([word]) if starts_new else last.append(word)
+
+    # O Whisper pode dar duração zero a uma palavra: sozinha, a legenda dela nunca apareceria.
+    for index in range(len(groups) - 1):
+        group, following = groups[index], groups[index + 1]
+        if round((following[0]["start"] - group[0]["start"]) * FPS) < MIN_CAPTION_FRAMES:
+            groups[index], groups[index + 1] = [], group + following
+    groups = [group for group in groups if group]
 
     next_starts = [g[0]["start"] for g in groups[1:]] + [float("inf")]
     return [

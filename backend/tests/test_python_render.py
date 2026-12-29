@@ -46,6 +46,19 @@ def test_captions_break_on_size_punctuation_and_pause():
     assert groups[2]["end"] == pytest.approx(1.8)
 
 
+def test_caption_without_duration_joins_the_next_one():
+    groups = caption_groups(transcript(("Sim.", 2, 2), ("Não.", 2, 2.05), ("Vamos", 2.05, 2.4), ("lá.", 2.4, 2.7)))
+    assert [[w["word"] for w in g["words"]] for g in groups] == [["Sim.", "Não.", "Vamos", "lá."]]
+    assert (groups[0]["start"], groups[0]["end"]) == (2, pytest.approx(3))
+
+
+def test_every_caption_lasts_a_few_frames():
+    words = [("Um.", 1, 1.1), ("Dois.", 1.1, 1.1), ("Três.", 1.1, 1.5), ("Fim.", 1.5, 1.5)]
+    groups = caption_groups(transcript(*words))
+    assert [[w["word"] for w in g["words"]] for g in groups] == [["Um."], ["Dois.", "Três."], ["Fim."]]
+    assert all(g["end"] - g["start"] >= 0.1 - 1e-9 for g in groups)
+
+
 @pytest.mark.parametrize(
     "text",
     [
