@@ -103,6 +103,7 @@ def test_creates_waits_downloads_and_deletes(tmp_path, monkeypatch):
         "voice_name": "chatterbox:ab12cd34",
         "bgm_type": "",
         "subtitle_enabled": False,
+        "n_threads": 6,
     }
 
 

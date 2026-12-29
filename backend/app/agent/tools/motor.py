@@ -78,6 +78,7 @@ def _create_task(client: httpx.Client, job_id: str, script: str, terms: list[str
         "voice_name": f"chatterbox:{job_id}",
         "bgm_type": "",
         "subtitle_enabled": False,
+        "n_threads": 6,  # com o padrão, 2, a junção das cenas leva o dobro do tempo
     }
     try:
         task_id = _data(client.post("/api/v1/videos", json=body))["task_id"]
