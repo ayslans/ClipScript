@@ -99,9 +99,9 @@ Com um roteiro da semana, a entrada de `run_job` é um `.txt`: `route_input` com
   -> narrate -> plan_scenes -> render -> cópia para a pasta como SEMANANEW{0..6}.mp4
 ```
 
-Semana: `GET /api/week` lê o arquivo a cada consulta. `POST /api/week` (`{keys}`) recusa chaves que não estão mais no arquivo, remove os vídeos anteriores da pasta e cria uma leva (`batch`, `slot`). `PUT /api/week/{slot}` refaz só o que falhou e `PUT /api/jobs/{id}/folder` repete a cópia. Falha na pasta fica em `Job.folder.error` e nunca muda `status`.
+Semana: `GET /api/week` lê o arquivo a cada consulta. `POST /api/week` (`{keys}`) recusa chaves que não estão mais no arquivo, remove os vídeos anteriores da pasta e cria uma leva (`batch`, `slot`). `PUT /api/jobs/{id}/retry` refaz só o que falhou, se for da semana atual, e `PUT /api/jobs/{id}/folder` repete a cópia. Falha na pasta fica em `Job.folder.error` e nunca muda `status`.
 
-Acesso: toda rota de `/api`, `/docs` e `/openapi.json` exige JWT, por `Authorization: Bearer` (assinado por `frontend/src/proxy.ts`, 60 s) ou pelo cookie de `/login` (1 h).
+Acesso: toda rota de `/api`, `/docs` e `/openapi.json` exige JWT, por `Authorization: Bearer` (assinado por `frontend/src/proxy.ts`, 60 s) ou pelo cookie de `/login` (1 h). `proxy.ts` só assina pedidos feitos a `localhost` ou `127.0.0.1`.
 
 API: `GET /api/voice`, `POST /api/jobs` (`{url}`), `GET /api/jobs`, `GET /api/jobs/{id}` e `GET /api/jobs/{id}/video` (`?download=1`). `POST` devolve o job existente se o mesmo link ainda estiver ativo. Ao subir, jobs `running` viram `failed` e os `queued` continuam. `UserError` em uma rota vira 409. O navegador só fala com a página, que repassa `/api/*` por *rewrite*; o destino (`API_URL`) é fixado no build da imagem `web`.
 

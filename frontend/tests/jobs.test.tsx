@@ -86,7 +86,7 @@ test("tentar de novo um vídeo da semana refaz só aquele número", async () => 
   renderWithQuery(<JobDetail id={job.id} />)
   await userEvent.click(await screen.findByRole("button", { name: /Tentar de novo/ }))
   const writes = api.mock.calls.filter(([, init]) => init?.method)
-  expect(writes.map(([path, init]) => [init?.method, path])).toEqual([["PUT", "/api/week/3"]])
+  expect(writes.map(([path, init]) => [init?.method, path])).toEqual([["PUT", `/api/jobs/${job.id}/retry`]])
   expect(screen.getByText(/Refaz só este vídeo, com o mesmo texto/)).toBeVisible()
   expect(screen.queryByText(/outro roteiro/)).toBeNull()
 })

@@ -91,7 +91,7 @@ export const createWeek = (keys: string[]) =>
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ keys }),
   })
-export const retrySlot = (slot: number) => request(`/week/${slot}`, jobSchema, { method: "PUT" })
+export const retryWeekly = (id: string) => request(`/jobs/${id}/retry`, jobSchema, { method: "PUT" })
 export const saveToFolder = (id: string) => request(`/jobs/${id}/folder`, jobSchema, { method: "PUT" })
 
 export const isActive = (job: Pick<Job, "status">) => job.status === "queued" || job.status === "running"

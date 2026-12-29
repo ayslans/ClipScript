@@ -33,6 +33,9 @@ OnUnitActiveSec=1min
 WantedBy=timers.target
 UNIT
 
+# Sem isto, a pasta de uma instalação anterior continuaria montada.
+if mountpoint -q /mnt/clipscript/drive; then umount -l /mnt/clipscript/drive; fi
+
 systemctl daemon-reload
 systemctl enable clipscript-drive.service
 systemctl enable --now clipscript-drive.timer

@@ -77,13 +77,6 @@ def create_week(choice: WeekChoice, queue: Queue) -> list[Job]:
     return queue.submit_week(chosen)
 
 
-@router.put("/week/{slot}", status_code=202)
-def retry_week_video(slot: Annotated[int, PathParam(ge=0, lt=WEEK_SIZE)], queue: Queue) -> Job:
-    if problem := queue.missing_setup():
-        raise HTTPException(409, problem)
-    return queue.retry_slot(slot)
-
-
 @router.get("/jobs")
 def list_jobs(queue: Queue) -> list[Job]:
     return queue.list_jobs()
@@ -105,6 +98,13 @@ def get_video(job: FoundJob, queue: Queue, download: bool = False) -> FileRespon
         filename=f"clipscript-{job.id}.mp4",
         content_disposition_type="attachment" if download else "inline",
     )
+
+
+@router.put("/jobs/{job_id}/retry", status_code=202)
+def retry_week_video(job: FoundJob, queue: Queue) -> Job:
+    if problem := queue.missing_setup():
+        raise HTTPException(409, problem)
+    return queue.retry_weekly(job)
 
 
 @router.put("/jobs/{job_id}/folder")

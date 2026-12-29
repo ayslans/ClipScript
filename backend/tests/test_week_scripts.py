@@ -33,6 +33,8 @@ def test_reads_scripts():
     [
         ("Custa R$ 50.", "Custa cinquenta reais."),
         ("Custa R$ 1.", "Custa um real."),
+        ("São 50 % do time.", "São cinquenta por cento do time."),
+        ("São 2 milhões em 2 dias.", "São dois milhões em dois dias."),
         ("Custa R$ 2,50.", "Custa dois reais e cinquenta centavos."),
         ("São 1.500 pedidos.", "São mil e quinhentos pedidos."),
         ("Cresceu 3,5%.", "Cresceu três vírgula cinco por cento."),
@@ -51,9 +53,9 @@ def test_speech_text(written, spoken):
     assert speech_text(written) == spoken
 
 
-@pytest.mark.parametrize("written", ["24/7", "GPT-4", "14h30", "1º"])
+@pytest.mark.parametrize("written", ["24/7", "GPT-4", "14h30", "1º", "R$ 2", "US$ 50", "US$", "%"])
 def test_unreadable_number(written):
-    [script] = read_scripts(f"1) Título\nAtende {written}.")
+    [script] = read_scripts(f"1) Título\nAtende {written} milhões.")
     assert script.problem == f"Escreva por extenso: {written}"
 
 
@@ -84,7 +86,7 @@ def test_windows_file():
     assert (script.title, script.text) == ("Título", "Oi, tudo bem?")
 
 
-@pytest.mark.parametrize("written", ["2 tarefas", "200 opções", "1 vez", "2 vezes"])
+@pytest.mark.parametrize("written", ["2 tarefas", "200 opções", "1 vez", "2 vezes", "2 mulheres", "2 mãos", "2 viagens"])
 def test_feminine_number_is_left_to_the_author(written):
     # "dois tarefas" seria falado errado.
     [script] = read_scripts(f"1) Título\nFaltam {written}.")

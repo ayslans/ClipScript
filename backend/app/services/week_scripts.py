@@ -18,9 +18,17 @@ BULLET = re.compile(r"\s*(?:[-•]|\d+[.)])\s+")
 LABEL = re.compile(r"\s*(?:gancho|desenvolvimento|cta)\s*(?:\([^)]*\))?\s*:\s*", re.IGNORECASE)
 # Aspas simples dentro da palavra ("d'água") ficam.
 QUOTES = re.compile(r"[“”\"«»`*#]|(?<!\w)['‘’]|['‘’](?!\w)")
-NUMBER = re.compile(r"(?<![\w/:.,-])(R\$\s*)?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?(%)?(?![\w/:-]|[.,]\d)")
+NUMBER = re.compile(r"(?<![\w/:.,$-])(?<!\$\s)(R\$\s*)?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?(\s?%)?(?![\w/:-]|[.,]\d)")
 MASCULINE = re.compile(r"\b(?:um|dois|\w+entos)\b")
-FEMININE_NEXT = re.compile(r"\s+\w*(?:as?|ões|ades?|vez|vezes)\b", re.IGNORECASE)
+# shortcut: terminações e palavras comuns, sem dicionário; amplie se a voz errar o gênero de outra palavra.
+FEMININE_NEXT = re.compile(
+    r"\s+(?!(?:dias?|\w*emas?|\w*ilhões)\b)"
+    r"(?:\w*(?:as?|ões|ades?|vez|vezes|agens?|gens)"
+    r"|mulher(?:es)?|mãos?|(?:noite|parte|fase|frase|rede|chave|base|classe|crise|análise)s?)\b",
+    re.IGNORECASE,
+)
+SCALE_NEXT = re.compile(r"\s+(?:mil|\w*ilh(?:ão|ões))\b", re.IGNORECASE)
+UNREAD = re.compile(r"(?:\S*\$\s*)?\S*\d\S*|\S*[$%]\S*")
 
 
 class WeekScript(BaseModel):
@@ -34,6 +42,9 @@ def _spell(match: re.Match[str]) -> str:
     currency, whole, cents, percent = match.groups()
     value = Decimal(whole.replace(".", "") + (f".{cents}" if cents else ""))
     if currency:
+        # "R$ 2 milhões" viraria "dois reais milhões".
+        if SCALE_NEXT.match(match.string, match.end()):
+            return match[0]
         return num2words(value, lang="pt_BR", to="currency")
     words = num2words(value, lang="pt_BR")
     if percent:
@@ -68,7 +79,7 @@ def _problem(text: str) -> str | None:
         return "Este roteiro não tem fala."
     if len(text.split()) > MAX_WORDS:
         return f"Este roteiro passa de {MAX_WORDS} palavras."
-    unread = re.search(r"\S*\d\S*", text)
+    unread = UNREAD.search(text)
     return f"Escreva por extenso: {unread[0].strip('.,;:!?()')}" if unread else None
 
 

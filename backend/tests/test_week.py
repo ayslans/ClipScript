@@ -115,25 +115,41 @@ def test_second_click_is_refused(client, folder, monkeypatch):
     wait_for(client, jobs[6]["id"], "completed")
 
 
-def test_retry_slot(client, folder, monkeypatch):
+def test_retry(client, folder, monkeypatch):
     fake_run(monkeypatch, fail_on("quatro"))
     jobs = generate(client)
     wait_for(client, jobs[6]["id"], "completed")
     release = threading.Event()
     calls = fake_run(monkeypatch, lambda job_dir, on_step: release.wait(5))
-    again, twice = client.put("/api/week/3"), client.put("/api/week/3")
+    retry = f"/api/jobs/{jobs[3]['id']}/retry"
+    again, twice = client.put(retry), client.put(retry)
     assert again.status_code == 202 and again.json()["id"] == twice.json()["id"] != jobs[3]["id"]
     release.set()
     done = wait_for(client, again.json()["id"], "completed")
     assert len(calls) == 1 and done["script"] == "Fala do roteiro quatro."
     assert all(done[field] == jobs[3][field] for field in ("title", "batch", "slot"))
     assert "SEMANANEW3.mp4" in videos(folder)
-    assert client.put("/api/week/3").status_code == 409
-    assert client.put("/api/week/7").status_code == 422
+    assert client.put(retry).status_code == 409
 
 
-def test_retry_without_week(client, folder):
-    assert client.put("/api/week/0").status_code == 409
+def test_retry_from_an_earlier_week_is_refused(client, folder, monkeypatch):
+    fake_run(monkeypatch, fail_on("Fala"))
+    write_week(folder, ["um"])
+    [old] = generate(client, keys_of(client))
+    wait_for(client, old["id"], "failed")
+    write_week(folder, ["dois"])
+    [new] = generate(client, keys_of(client))
+    wait_for(client, new["id"], "failed")
+    calls = fake_run(monkeypatch)
+    response = client.put(f"/api/jobs/{old['id']}/retry")
+    assert response.status_code == 409 and "semana anterior" in response.json()["detail"]
+    assert calls == [] and len(client.get("/api/jobs").json()) == 2
+
+
+def test_retry_is_only_for_weekly_videos(client, folder, monkeypatch):
+    fake_run(monkeypatch)
+    job = wait_for(client, client.post("/api/jobs", json={"url": URL}).json()["id"], "completed")
+    assert client.put(f"/api/jobs/{job['id']}/retry").status_code == 409
 
 
 def test_old_batch_never_writes(client, folder, monkeypatch):
@@ -148,6 +164,8 @@ def test_old_batch_never_writes(client, folder, monkeypatch):
     assert client.put(f"/api/jobs/{old[1]['id']}/folder").status_code == 409
     client.app.state.queue.save_pending()
     assert videos(folder) == ["SEMANANEW0.mp4"]
+    # O vídeo antigo saiu da pasta e não pode dizer que está lá.
+    assert client.get(f"/api/jobs/{old[0]['id']}").json()["folder"] is None
 
 
 def test_unmounted_folder(client, folder, monkeypatch, root):

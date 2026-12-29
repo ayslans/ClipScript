@@ -85,6 +85,9 @@ class JobQueue:
             if any(job.status in ("queued", "running") for job in self.current_week().values()):
                 raise UserError("Os vídeos da semana ainda estão sendo criados.")
             clear_week()
+            for old in self.current_week().values():
+                if old.folder:
+                    self._save(old.model_copy(update={"folder": None}))
             batch, now = uuid.uuid4().hex, datetime.now(UTC)
             jobs = [
                 self._create_weekly(script.title, script.text, batch, slot, now + timedelta(microseconds=slot))
@@ -94,17 +97,19 @@ class JobQueue:
                 self._start(job)
         return jobs
 
-    def retry_slot(self, slot: int) -> Job:
+    def retry_weekly(self, failed: Job) -> Job:
+        if not failed.batch:
+            raise UserError("Só os vídeos da semana são refeitos assim.")
         with self._lock:
-            job = self.current_week().get(slot)
-            if not job:
-                raise UserError("Não há vídeo da semana com este número.")
+            job = self.current_week().get(failed.slot)
+            if not job or job.batch != failed.batch:
+                raise UserError("Este vídeo é de uma semana anterior e não pode mais ser refeito.")
             if job.status in ("queued", "running"):
                 return job
             if job.status == "completed":
                 raise UserError("Este vídeo já está pronto.")
             text = self._script_path(job).read_text(encoding="utf-8")
-            again = self._create_weekly(job.title, text, job.batch, slot, datetime.now(UTC))
+            again = self._create_weekly(job.title, text, job.batch, job.slot, datetime.now(UTC))
             self._start(again)
         return again
 

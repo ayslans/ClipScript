@@ -154,7 +154,7 @@ A página e a API ficam acessíveis apenas no seu computador. A página abre sem
 2. Na página, leia o texto de cada roteiro e marque sete. A ordem da escolha define o número de cada vídeo.
 3. Clique em "Gerar 7 vídeos". Eles são criados um por vez e salvos na pasta como `SEMANANEW0.mp4` a `SEMANANEW6.mp4`.
 
-A voz fala exatamente o texto mostrado na página, sem os rótulos, links, emojis e trechos entre colchetes. Cada roteiro pode ter até 300 palavras. Um número que a voz possa ler errado, como "24/7", precisa ser escrito por extenso.
+A voz fala exatamente o texto mostrado na página, sem os rótulos, links, emojis e trechos entre colchetes. Cada roteiro pode ter até 300 palavras. Um número que a voz possa ler errado, como "24/7" ou "R$ 2 milhões", precisa ser escrito por extenso.
 
 Ao gerar uma nova semana, os vídeos `SEMANANEW` anteriores saem da pasta e continuam na página. Se a pasta estiver indisponível, o vídeo fica guardado e é salvo depois, sem nova geração.
 

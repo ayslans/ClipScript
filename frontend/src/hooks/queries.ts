@@ -9,7 +9,7 @@ import {
   isActive,
   type Job,
   listJobs,
-  retrySlot,
+  retryWeekly,
   saveToFolder,
 } from "@/lib/api"
 import { useSelection } from "@/stores/selection"
@@ -65,7 +65,7 @@ export function useSaveToFolder() {
 }
 
 export const useCreateJob = () => useStartJob(createJob)
-export const useRetryJob = () => useStartJob((job: Job) => (job.url ? createJob(job.url) : retrySlot(job.slot!)))
+export const useRetryJob = () => useStartJob((job: Job) => (job.url ? createJob(job.url) : retryWeekly(job.id)))
 
 function useStartJob<T>(mutationFn: (input: T) => Promise<Job>) {
   const client = useQueryClient()

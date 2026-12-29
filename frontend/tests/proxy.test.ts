@@ -6,7 +6,7 @@ import { afterEach, expect, test, vi } from "vitest"
 import { proxy } from "@/proxy"
 
 const SECRET = "segredo-de-teste-com-32-caracteres"
-const send = (headers?: HeadersInit) => proxy(new NextRequest("http://localhost:3000/api/jobs", { headers }))
+const send = (headers?: Record<string, string>) => proxy(new NextRequest("http://localhost:3000/api/jobs", { headers: { host: "localhost:3000", ...headers } }))
 const forwarded = (response: Response) => response.headers.get("x-middleware-request-authorization") ?? ""
 
 afterEach(() => vi.unstubAllEnvs())
@@ -23,6 +23,14 @@ test("assina o pedido por 60 segundos e ignora o que veio do navegador", () => {
   expect(decode(payload).sub).toBe("web")
   expect(Math.abs(decode(payload).exp - Date.now() / 1000 - 60)).toBeLessThan(5)
   expect(response.headers.get("authorization")).toBeNull()
+})
+
+test("recusa pedidos feitos por outro endereço", () => {
+  vi.stubEnv("API_JWT_SECRET", SECRET)
+  const response = send({ host: "outro.site:3000" })
+  expect(response.status).toBe(403)
+  expect(forwarded(response)).toBe("")
+  for (const host of ["localhost:3000", "127.0.0.1:3000"]) expect(forwarded(send({ host }))).toMatch(/^Bearer /)
 })
 
 test("sem o segredo, recusa sem explicar o motivo ao navegador", async () => {
