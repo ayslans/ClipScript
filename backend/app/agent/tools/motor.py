@@ -1,0 +1,156 @@
+from __future__ import annotations
+
+import logging
+import os
+import re
+import time
+from pathlib import Path
+from typing import Any
+
+import httpx
+
+from app.agent.tools.ffmpeg import validate_safe_path
+from app.core.errors import UserError
+
+logger = logging.getLogger("uvicorn.error")
+
+CLIP_SECONDS = 5
+POLL_SECONDS = 3
+MOTOR_TIMEOUT = 1800
+MAX_POLL_FAILURES = 5
+
+PROCESSING, COMPLETE, FAILED = 4, 1, -1
+# Sem conexão, HTTP inesperado, resposta que não é JSON ou sem os campos do contrato.
+BAD_RESPONSE = (httpx.HTTPError, ValueError, KeyError, TypeError)
+
+
+def motor_client() -> httpx.Client:
+    return httpx.Client(
+        base_url=os.getenv("MOTOR_URL", "http://motor:8080"),
+        headers={"x-api-key": os.getenv("MOTOR_KEY", "")},
+        timeout=30,
+        trust_env=False,
+    )
+
+
+def _describe(error: Exception) -> str:
+    # Sem str(error): a mensagem de um cabeçalho recusado pelo httpx traz a chave.
+    status = f" {error.response.status_code}" if isinstance(error, httpx.HTTPStatusError) else ""
+    return type(error).__name__ + status
+
+
+def _unavailable(error: Exception) -> UserError:
+    logger.warning("Motor de vídeo sem resposta válida: %s", _describe(error))
+    return UserError('O motor de vídeo não respondeu. Confira se o contêiner "motor" está ligado.')
+
+
+def _data(response: httpx.Response) -> Any:
+    response.raise_for_status()
+    return response.json()["data"]
+
+
+def _create_task(client: httpx.Client, job_id: str, script: str, terms: list[str]) -> str:
+    body = {
+        "video_subject": job_id,
+        "video_script": script,
+        "video_terms": terms,
+        "video_aspect": "9:16",
+        "video_source": "pexels",
+        "video_clip_duration": CLIP_SECONDS,
+        "video_concat_mode": "sequential",
+        "match_materials_to_script": True,
+        "voice_name": f"chatterbox:{job_id}",
+        "bgm_type": "",
+        "subtitle_enabled": True,
+        "subtitle_position": "custom",
+        "custom_position": 72,
+        "font_name": "BeVietnamPro-Bold.ttf",
+        "font_size": 72,
+        "stroke_width": 3,
+    }
+    try:
+        task_id = _data(client.post("/api/v1/videos", json=body))["task_id"]
+        # O task_id entra no caminho das próximas chamadas.
+        if not re.fullmatch(r"[A-Za-z0-9_-]+", task_id):
+            raise ValueError("task_id inválido")
+    except BAD_RESPONSE as error:
+        raise _unavailable(error) from None
+    return task_id
+
+
+def _wait(client: httpx.Client, task_id: str) -> dict[str, Any]:
+    """Acompanha a tarefa até o fim, tolerando falhas breves de consulta."""
+    deadline = time.monotonic() + MOTOR_TIMEOUT
+    failures = 0
+    while True:
+        try:
+            task = _data(client.get(f"/api/v1/tasks/{task_id}"))
+            if task["state"] not in (PROCESSING, COMPLETE, FAILED):
+                raise ValueError("estado desconhecido")
+        except BAD_RESPONSE as error:
+            if isinstance(error, httpx.HTTPStatusError) and error.response.status_code == 404:
+                raise UserError("O motor de vídeo foi reiniciado durante a montagem. Tente de novo.") from None
+            failures += 1
+            if failures == MAX_POLL_FAILURES:
+                raise _unavailable(error) from None
+        else:
+            failures = 0
+            if task["state"] != PROCESSING:
+                return task
+        if time.monotonic() > deadline:
+            raise UserError("O motor de vídeo passou de 30 minutos. Tente de novo.")
+        time.sleep(POLL_SECONDS)
+
+
+def _check(task: dict[str, Any]) -> None:
+    if task["state"] == FAILED:
+        stage = task.get("failed_stage")
+        logger.error("Motor de vídeo falhou na etapa %r: %r", stage, task.get("error"))
+        if stage == "audio":
+            raise UserError("O motor de vídeo não recebeu a narração. Confira a MOTOR_KEY.")
+        if stage == "materials":
+            raise UserError(
+                "Não foi possível buscar as cenas no Pexels. "
+                "Confira a PEXELS_API_KEY ou tente de novo em uma hora."
+            )
+        raise UserError("O motor de vídeo não conseguiu montar as cenas. Tente de novo.")
+    # O motor dá a tarefa como pronta mesmo quando não consegue criar a legenda.
+    if not task.get("subtitle_path"):
+        raise UserError("O vídeo saiu sem legenda. Tente de novo.")
+
+
+def _download(client: httpx.Client, task_id: str, dst: Path) -> None:
+    part = Path(f"{dst}.part")
+    try:
+        with client.stream("GET", f"/api/v1/download/{task_id}/final-1.mp4") as response:
+            response.raise_for_status()
+            with part.open("wb") as file:
+                for chunk in response.iter_bytes():
+                    file.write(chunk)
+        os.replace(part, dst)
+    except httpx.HTTPError as error:
+        raise _unavailable(error) from None
+    finally:
+        part.unlink(missing_ok=True)
+
+
+def _delete_task(client: httpx.Client, task_id: str) -> None:
+    try:
+        client.delete(f"/api/v1/tasks/{task_id}").raise_for_status()
+    except httpx.HTTPError as error:
+        logger.warning("A tarefa %s não foi apagada do motor de vídeo: %s", task_id, _describe(error))
+
+
+def create_footage_video_impl(
+    job_id: str, script: str, terms: list[str], output_mp4: str, allowed_root: str = "."
+) -> str:
+    """Monta o vídeo com cenas reais no motor e grava o MP4 no caminho pedido."""
+    dst = validate_safe_path(output_mp4, allowed_root)
+    with motor_client() as client:
+        task_id = _create_task(client, job_id, script, terms)
+        try:
+            _check(_wait(client, task_id))
+            _download(client, task_id, dst)
+        finally:
+            _delete_task(client, task_id)
+    return str(dst)
