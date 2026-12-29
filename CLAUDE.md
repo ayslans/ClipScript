@@ -25,28 +25,34 @@ Variáveis de ambiente (`.env`, lido por `load_dotenv`): `OPENAI_API_KEY` (obrig
 
 | Caminho | Papel |
 |---|---|
-| `automator-agent/agent_graph.py` | Schemas do LLM, `PipelineState`, nós, roteamento, montagem do grafo e ponto de entrada |
-| `automator-agent/api.py` | Endpoints, fila de um job por vez e `job.json` |
-| `automator-agent/scripts/download_tools.py` | Valida o link (`ALLOWED_HOSTS`) e baixa o áudio do exemplo |
-| `automator-agent/scripts/errors.py` | `UserError`: a única exceção cuja mensagem aparece na página |
-| `automator-agent/scripts/ffmpeg_tools.py` | Adaptador FFmpeg/FFprobe: inspeção, WAV 16 kHz mono, inclusão da voz, ducking. Define `validate_safe_path`, usado por todos os adaptadores |
-| `automator-agent/scripts/whisper_tools.py` | Adaptador faster-whisper; grava `transcript.json`; modelo em cache por `lru_cache` |
-| `automator-agent/scripts/score_tools.py` | Partitura da fala: nota, duração e intensidade de cada palavra |
-| `automator-agent/scripts/voice_tools.py` | Perfil de voz e narração com Pocket TTS |
-| `automator-agent/scripts/hyperframes_tools.py` | Adaptador do CLI: `lint`, `check`, `snapshot`, `render` |
-| `automator-agent/scripts/python_render_tools.py` | Vídeo de entrada só de áudio: tempo das cenas e legendas, layout, desenho dos quadros e envio ao FFmpeg. `ICONS` é o vocabulário de ícones do LLM |
-| `automator-agent/config/DESIGN.md` | Guia visual das entradas com vídeo, enviado inteiro ao LLM; valores iniciais neutros |
-| `automator-agent/tests/test_pipeline.py` | Testes unitários e de integração com FFmpeg |
-| `automator-agent/tests/test_python_render.py` | Testes do render em Python; exigem as fontes do contêiner |
-| `automator-agent/tests/test_voice.py` | Testes de partitura, voz e narração; exigem as dependências do contêiner |
-| `automator-agent/voices/default/` | Perfil da voz do usuário: `timbre.safetensors`, `partitura.json` e a gravação. Dado biométrico, fora do Git e da imagem |
-| `automator-agent/jobs/` | Artefatos por execução, inclusive `scenes/`, a composição gerada pelo LLM e sobrescrita a cada tentativa |
-| `web/` | Página: `lib/api.ts` (contratos Zod e chamadas), `lib/queries.ts` (TanStack Query), `lib/store.ts` (job selecionado), `components/` |
+| `backend/app/main.py`, `backend/app/cli.py` | Pontos de entrada: `create_app` (API) e linha de comando |
+| `backend/app/api/` | `routes.py` (endpoints) e `schemas.py` (contratos HTTP) |
+| `backend/app/services/job_queue.py` | Fila de um job por vez e `job.json` |
+| `backend/app/core/config.py` | `ROOT` e leitura do `.env` |
+| `backend/app/agent/graph.py` | Roteamento e montagem do grafo |
+| `backend/app/agent/state.py`, `schemas.py`, `llm.py` | `PipelineState`, saídas estruturadas do LLM e `get_llm` |
+| `backend/app/agent/nodes/` | Nós: `audio.py` (entrada e transcrição), `narration.py` (roteiro e voz), `overlay.py` (gráficos sobre vídeo), `rendering.py` (cenas, render e falha) |
+| `backend/app/agent/runner.py` | `run_job`: estado inicial e execução de um job |
+| `backend/app/agent/tools/download.py` | Valida o link (`ALLOWED_HOSTS`) e baixa o áudio do exemplo |
+| `backend/app/core/errors.py` | `UserError`: a única exceção cuja mensagem aparece na página |
+| `backend/app/agent/tools/ffmpeg.py` | Adaptador FFmpeg/FFprobe: inspeção, WAV 16 kHz mono, inclusão da voz, ducking. Define `validate_safe_path`, usado por todos os adaptadores |
+| `backend/app/agent/tools/whisper.py` | Adaptador faster-whisper; grava `transcript.json`; modelo em cache por `lru_cache` |
+| `backend/app/agent/tools/score.py` | Partitura da fala: nota, duração e intensidade de cada palavra |
+| `backend/app/agent/tools/voice.py` | Perfil de voz e narração com Pocket TTS |
+| `backend/app/agent/tools/hyperframes.py` | Adaptador do CLI: `lint`, `check`, `snapshot`, `render` |
+| `backend/app/agent/tools/scene_renderer.py` | Vídeo de entrada só de áudio: tempo das cenas e legendas, layout, desenho dos quadros e envio ao FFmpeg. `ICONS` é o vocabulário de ícones do LLM |
+| `backend/config/DESIGN.md` | Guia visual das entradas com vídeo, enviado inteiro ao LLM; valores iniciais neutros |
+| `backend/tests/test_pipeline.py` | Testes unitários e de integração com FFmpeg |
+| `backend/tests/test_python_render.py` | Testes do render em Python; exigem as fontes do contêiner |
+| `backend/tests/test_voice.py` | Testes de partitura, voz e narração; exigem as dependências do contêiner |
+| `backend/voices/default/` | Perfil da voz do usuário: `timbre.safetensors`, `partitura.json` e a gravação. Dado biométrico, fora do Git e da imagem |
+| `backend/jobs/` | Artefatos por execução, inclusive `scenes/`, a composição gerada pelo LLM e sobrescrita a cada tentativa |
+| `frontend/src/` | Página: `app/` (rotas), `components/`, `hooks/queries.ts` (TanStack Query), `stores/selection.ts` (job selecionado), `lib/api.ts` (contratos Zod e chamadas). Testes em `frontend/tests/` |
 | `docker-compose.yml` | Sobe `api` e `web`, com portas só em `127.0.0.1` |
-| `automator-agent/Dockerfile` | Imagem com Python, Node.js, FFmpeg e Chromium, sem root |
-| `automator-agent/requirements.txt` | Dependências com versão mínima, sem lockfile |
+| `backend/Dockerfile` | Imagem com Python, Node.js, FFmpeg e Chromium, sem root |
+| `backend/requirements.txt` | Dependências com versão mínima, sem lockfile |
 
-O ponto de entrada resolve os caminhos a partir da própria pasta, copia a entrada para o job e usa `assets/audio/music.mp3` só se existir.
+`ROOT` é a pasta `backend/` (`/app` no contêiner). `run_job` baixa ou copia a entrada para o job e usa `assets/audio/music.mp3` só se existir.
 
 ## Fluxo de dados
 
@@ -85,7 +91,7 @@ API: `GET /api/voice`, `POST /api/jobs` (`{url}`), `GET /api/jobs`, `GET /api/jo
 
 As legendas saem dos tempos do Whisper, sem LLM. Em `render_scenes`, layout e cores são constantes do módulo.
 
-Com vídeo de entrada, ele ocupa o quadro e os gráficos ficam por cima. `_composition_template` define o `index.html` base enviado ao LLM e `_video_tag` a tag que `validate` exige sem alteração. O vídeo entra mudo na composição; a voz é incluída depois do render, com o reverb de `REVERB_FILTER` (`ffmpeg_tools.py`).
+Com vídeo de entrada, ele ocupa o quadro e os gráficos ficam por cima. `_composition_template` define o `index.html` base enviado ao LLM e `_video_tag` a tag que `validate` exige sem alteração. O vídeo entra mudo na composição; a voz é incluída depois do render, com o reverb de `REVERB_FILTER` (`agent/tools/ffmpeg.py`).
 
 O estado carrega caminhos e metadados; o conteúdo fica em disco. Exceções dentro de um nó interrompem o grafo e **não** passam por `fail`.
 
@@ -101,24 +107,24 @@ Rode na WSL (Ubuntu), a partir da raiz do repositório, com o ambiente virtual f
 
 ```bash
 uv venv --python 3.12 ~/.venvs/clipscript
-uv pip install --python ~/.venvs/clipscript -r automator-agent/requirements.txt pytest
-~/.venvs/clipscript/bin/python -m pytest automator-agent/tests
+uv pip install --python ~/.venvs/clipscript -r backend/requirements.txt pytest
+~/.venvs/clipscript/bin/python -m pytest -c backend/pyproject.toml backend/tests
 uvx ruff check .
-~/.venvs/clipscript/bin/python automator-agent/agent_graph.py caminho/do/video.mp4
+(cd backend && ~/.venvs/clipscript/bin/python -m app.cli /caminho/do/video.mp4)
 ```
 
 Em contêiner, sem instalar FFmpeg nem Node.js na máquina:
 
 ```bash
-docker build -t clipscript automator-agent
-docker run --rm --shm-size=1g --env-file automator-agent/.env \
-  -v clipscript-models:/models -v "$PWD/automator-agent/jobs:/app/jobs" \
+docker build -t clipscript backend
+docker run --rm --shm-size=1g --env-file backend/.env \
+  -v clipscript-models:/models -v "$PWD/backend/jobs:/app/jobs" \
   -v /caminho/da/pasta:/in:ro clipscript /in/video.mp4
 ```
 
-API e página juntas: `docker compose up -d --build`, em http://localhost:3000. Checagens do frontend, em `web/` com Node.js 24: `npm ci`, `npm test`, `npm run lint` e `npm run build` (inclui os tipos).
+API e página juntas: `docker compose up -d --build`, em http://localhost:3000. Checagens do frontend, em `frontend/` com Node.js 24: `npm ci`, `npm test`, `npm run lint` e `npm run build` (inclui os tipos).
 
-Para narrar, monte também `-v "$PWD/automator-agent/voices:/app/voices"` e acrescente `--criar-voz` (uma vez) ou `--narrar`.
+Para narrar, monte também `-v "$PWD/backend/voices:/app/voices"` e acrescente `--criar-voz` (uma vez) ou `--narrar`.
 
 O volume `clipscript-models` guarda os modelos do Whisper e do Pocket TTS entre execuções. Ao mudar `HYPERFRAMES_PACKAGE`, mude também a versão no `Dockerfile`.
 
@@ -126,14 +132,14 @@ Os testes de render são pulados sem `ffmpeg`, e os de `test_python_render.py` e
 
 ## Regras de arquitetura
 
-- Mantenha o monólito em duas camadas: `agent_graph.py` orquestra, `scripts/*_tools.py` fala com o mundo externo. `scripts/` nunca importa `agent_graph`.
+- Dependências só em um sentido: `api` → `services` → `agent`. Em `app/agent/`, que segue a convenção do LangGraph, os nós orquestram e `tools/` fala com o mundo externo; `tools/` nunca importa nós nem o grafo.
 - Nunca chame `subprocess`, FFmpeg, Whisper ou `npx` em um nó. Crie ou estenda um adaptador.
 - Em cada adaptador, ponha a lógica em `*_impl` e deixe o `@tool` apenas com schema e delegação.
 - Um nó tem uma responsabilidade, lê o estado e **retorna um dict parcial**. Nunca altere `state` no lugar.
-- Ao mudar os nós do fluxo narrado, atualize `STEPS` em `web/components/job-detail.tsx`.
+- Ao mudar os nós do fluxo narrado, atualize `STEPS` em `frontend/src/components/job-detail.tsx`.
 - Funções de roteamento são puras: sem E/S nem LLM.
-- Campo novo em `PipelineState` exige valor inicial no ponto de entrada. Guarde caminhos, não conteúdo volumoso.
-- Obtenha o LLM só por `_get_llm()` e consuma respostas só por `with_structured_output` com modelo Pydantic. Não interprete texto livre.
+- Campo novo em `PipelineState` exige valor inicial em `run_job`. Guarde caminhos, não conteúdo volumoso.
+- Obtenha o LLM só por `get_llm()` e consuma respostas só por `with_structured_output` com modelo Pydantic. Não interprete texto livre.
 - Schemas Pydantic e os JSONs de `intermediate/` são contratos: ao mudar um campo, ajuste produtor, consumidores e prompts na mesma alteração.
 - Use os termos do domínio: job, transcript, storyboard, beat, scene, snapshot, render, attempt.
 - Grave artefatos apenas em `jobs/{job_id}/`. Reexecutar um nó deve sobrescrever sua saída, sem acumular efeitos.
@@ -152,7 +158,7 @@ Os testes de render são pulados sem `ffmpeg`, e os de `test_python_render.py` e
 
 - Passe todo caminho por `validate_safe_path` antes de usá-lo, inclusive `log_path`, que hoje não é validado.
 - Execute processos com lista de argumentos, `shell=False`, `timeout` e lista de binários ou subcomandos permitidos.
-- Link do usuário passa por `validate_video_url`; não amplie `ALLOWED_HOSTS` com domínios genéricos nem habilite o extrator `generic`. Mantenha a lista igual em `web/lib/api.ts`.
+- Link do usuário passa por `validate_video_url`; não amplie `ALLOWED_HOSTS` com domínios genéricos nem habilite o extrator `generic`. Mantenha a lista igual em `frontend/src/lib/api.ts`.
 - Erro para o usuário é `UserError`; os demais viram "Erro interno" na API e vão só para o log.
 - A API não tem login: não a publique fora de `127.0.0.1` sem autenticação.
 - Trate mídia, transcript e saída do LLM como não confiáveis. O HTML e o JS gerados são executados em um navegador durante `check`, `snapshot` e `render`: não exponha segredos nesse processo nem permita recursos remotos sem necessidade.
@@ -168,11 +174,11 @@ Os testes de render são pulados sem `ffmpeg`, e os de `test_python_render.py` e
 
 ## Testes e entrega
 
-- Use pytest em `automator-agent/tests/`. Para correção de defeito, escreva antes o teste que o reproduz.
+- Use pytest em `backend/tests/`. Para correção de defeito, escreva antes o teste que o reproduz.
 - Unitários: `route_after_validation`, `validate_safe_path`, cálculo de fps e montagem de argumentos, com `subprocess` e LLM substituídos.
 - Integração: FFmpeg real com mídia curta gerada por `lavfi`. Contrato: opções do CLI `hyperframes` na versão fixada.
 - Ponta a ponta com LLM real só sob demanda, fora da suíte padrão.
-- Todo ramo novo tem teste. Meta de 80% em `scripts/` e no roteamento.
+- Todo ramo novo tem teste. Meta de 80% em `app/agent/tools/` e no roteamento.
 - Antes de concluir: Ruff sem novos avisos, testes passando e este arquivo atualizado se o fluxo mudou.
 - Commits pequenos e com um só propósito. Não faça commit nem push sem pedido.
 

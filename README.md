@@ -94,12 +94,12 @@ Também usa [faster-whisper](https://github.com/SYSTRAN/faster-whisper) na trans
    ```
 2. Crie o arquivo de configuração e preencha `OPENAI_API_KEY`:
    ```sh
-   cp automator-agent/.env.example automator-agent/.env
+   cp backend/.env.example backend/.env
    ```
 3. Construa a imagem e crie a pasta de resultados:
    ```sh
-   docker build -t clipscript automator-agent
-   mkdir -p automator-agent/jobs automator-agent/voices
+   docker build -t clipscript backend
+   mkdir -p backend/jobs backend/voices
    ```
 
 O `.env` e as pastas `jobs/` e `voices/` estão no `.gitignore`. Nunca publique a sua chave.
@@ -113,9 +113,9 @@ O `.env` e as pastas `jobs/` e `voices/` estão no `.gitignore`. Nunca publique 
 1. Aceite os termos do [Pocket TTS](https://huggingface.co/kyutai/pocket-tts), crie um token de leitura no Hugging Face e preencha `HF_TOKEN` no `.env`.
 2. Grave de 10 a 15 segundos de fala contínua, em lugar silencioso, e crie o perfil da sua voz. Basta fazer isso uma vez:
    ```sh
-   docker run --rm --env-file automator-agent/.env \
+   docker run --rm --env-file backend/.env \
      -v clipscript-models:/models \
-     -v "$PWD/automator-agent/voices:/app/voices" \
+     -v "$PWD/backend/voices:/app/voices" \
      -v /caminho/da/pasta:/in:ro \
      clipscript --criar-voz /in/voz.mp3
    ```
@@ -134,15 +134,15 @@ Tudo fica acessível apenas no seu computador, sem login. Não publique as porta
 Informe a pasta em que está a gravação e o nome do arquivo:
 
 ```sh
-docker run --rm --shm-size=1g --env-file automator-agent/.env \
+docker run --rm --shm-size=1g --env-file backend/.env \
   -v clipscript-models:/models \
-  -v "$PWD/automator-agent/jobs:/app/jobs" \
-  -v "$PWD/automator-agent/voices:/app/voices" \
+  -v "$PWD/backend/jobs:/app/jobs" \
+  -v "$PWD/backend/voices:/app/voices" \
   -v /caminho/da/pasta:/in:ro \
   clipscript /in/voz.mp3
 ```
 
-Para narrar com a sua voz, troque a última linha por `clipscript --narrar "https://..."`. O vídeo fica em `automator-agent/jobs/<id>/output/output_final.mp4`. A primeira execução demora mais, porque baixa os modelos.
+Para narrar com a sua voz, troque a última linha por `clipscript --narrar "https://..."`. O vídeo fica em `backend/jobs/<id>/output/output_final.mp4`. A primeira execução demora mais, porque baixa os modelos.
 
 | Variável do `.env` | Padrão | Função |
 |---|---|---|
@@ -151,13 +151,13 @@ Para narrar com a sua voz, troque a última linha por `clipscript --narrar "http
 | `HF_TOKEN` | opcional | Token do Hugging Face, só para criar o perfil de voz |
 | `WHISPER_MODEL` | `medium` | Modelo de transcrição; `small` é mais rápido e menos preciso |
 
-Cada frase da narração é conferida e refeita se pular ou repetir trechos. Clone apenas a sua própria voz: o perfil fica em `automator-agent/voices/`, fora do Git.
+Cada frase da narração é conferida e refeita se pular ou repetir trechos. Clone apenas a sua própria voz: o perfil fica em `backend/voices/`, fora do Git.
 
 Para ajustar o resultado:
 
-* **Vídeos a partir de áudio:** cores, tamanhos e posições em [`python_render_tools.py`](automator-agent/scripts/python_render_tools.py).
-* **Gráficos sobre vídeo:** guia visual em [`DESIGN.md`](automator-agent/config/DESIGN.md).
-* **Reverb da voz:** `REVERB_GAIN` em [`ffmpeg_tools.py`](automator-agent/scripts/ffmpeg_tools.py).
+* **Vídeos a partir de áudio:** cores, tamanhos e posições em [`scene_renderer.py`](backend/app/agent/tools/scene_renderer.py).
+* **Gráficos sobre vídeo:** guia visual em [`DESIGN.md`](backend/config/DESIGN.md).
+* **Reverb da voz:** `REVERB_GAIN` em [`ffmpeg.py`](backend/app/agent/tools/ffmpeg.py).
 
 Depois de alterar um desses arquivos, construa a imagem de novo.
 
@@ -185,8 +185,8 @@ Sugestões são bem-vindas. Abra uma issue ou envie um pull request:
 2. Crie um branch (`git checkout -b minha-melhoria`)
 3. Rode os testes:
    ```sh
-   docker build -t clipscript automator-agent
-   docker run --rm -v "$PWD/automator-agent/tests:/app/tests:ro" --entrypoint bash clipscript -c \
+   docker build -t clipscript backend
+   docker run --rm --entrypoint bash clipscript -c \
      '/opt/venv/bin/pip install -q --target /tmp/pt pytest && PYTHONPATH=/tmp/pt /opt/venv/bin/python -m pytest -q -p no:cacheprovider tests'
    ```
 4. Faça o commit (`git commit -m 'Descreve a melhoria'`)

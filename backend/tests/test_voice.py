@@ -1,0 +1,396 @@
+import json
+import shutil
+import subprocess
+import wave
+from pathlib import Path
+
+import numpy as np
+import pytest
+
+from app import cli
+from app.agent import graph, llm, runner, schemas
+from app.agent.nodes import audio, narration
+from app.agent.tools import voice as voice_tool
+from app.agent.tools import whisper
+from app.agent.tools.ffmpeg import inspect_media_impl
+from app.agent.tools.score import note_name, pitch_hz, transcribe_score_impl
+from app.core.errors import UserError
+
+RATE = 16000
+
+
+def voice(hz, seconds=0.5):
+    t = np.arange(int(RATE * seconds)) / RATE
+    return sum(np.sin(2 * np.pi * hz * k * t) / k for k in range(1, 6)) * 0.2
+
+
+def write_wav(path, samples, rate=RATE):
+    with wave.open(str(path), "wb") as wav:
+        wav.setparams((1, 2, rate, 0, "NONE", ""))
+        wav.writeframes((samples * 32767).astype("<i2").tobytes())
+
+
+def write_transcript(path, *words):
+    items = [{"word": w, "start": s, "end": e} for w, s, e in words]
+    path.write_text(json.dumps({"segments": [{"words": items}]}), encoding="utf-8")
+
+
+@pytest.mark.parametrize(("hz", "expected"), [(440, "Lá4"), (261.63, "Dó4"), (138.59, "Dó#3")])
+def test_note_name(hz, expected):
+    assert note_name(hz) == expected
+
+
+def test_pitch_ignores_noise_and_silence():
+    assert pitch_hz(voice(130.81), RATE) == pytest.approx(130.81, rel=0.02)
+    assert pitch_hz(np.random.default_rng(0).normal(0, 0.2, 8000), RATE) is None
+    assert pitch_hz(np.zeros(8000), RATE) is None
+
+
+@pytest.mark.parametrize("rate", [16000, 24000])
+@pytest.mark.parametrize("hz", [98, 130.81, 196, 330])
+def test_pitch_keeps_the_octave(hz, rate):
+    t = np.arange(rate // 10) / rate
+    tone = sum(np.sin(2 * np.pi * hz * k * t) / k for k in range(1, 6)) * 0.2
+    assert pitch_hz(tone, rate) == pytest.approx(hz, rel=0.02)
+
+
+def test_score_follows_each_word(tmp_path):
+    audio, transcript, output = tmp_path / "a.wav", tmp_path / "t.json", tmp_path / "s.json"
+    write_wav(audio, np.concatenate([voice(130.81), voice(164.81), np.zeros(RATE // 2)]))
+    write_transcript(transcript, ("um", 0, 0.5), ("dois", 0.5, 1), ("três", 1, 1.5))
+
+    score = transcribe_score_impl(str(audio), str(transcript), str(output), str(tmp_path))
+
+    assert [n["note"] for n in score["notes"]] == ["Dó3", "Mi3", None]
+    assert score["median_midi"] == pytest.approx(50, abs=0.3)
+    assert json.loads(output.read_text(encoding="utf-8")) == score
+
+
+def test_score_rejects_audio_without_pitch(tmp_path):
+    audio, transcript = tmp_path / "a.wav", tmp_path / "t.json"
+    write_wav(audio, np.zeros(RATE))
+    write_transcript(transcript, ("oi", 0, 1))
+    with pytest.raises(ValueError, match="Nenhuma nota"):
+        transcribe_score_impl(str(audio), str(transcript), str(tmp_path / "s.json"), str(tmp_path))
+
+
+class FakeTTS:
+    sample_rate = 24000
+    has_voice_cloning = True
+
+    def __init__(self):
+        self.prompts = []
+
+    def get_state_for_audio_prompt(self, prompt, truncate=False):
+        import torch
+
+        self.prompts.append(Path(prompt).name)
+        return {"flow": {"cache": torch.zeros(1)}}
+
+    def generate_audio(self, state, text):
+        import torch
+
+        return torch.full((24000,), 2.0)
+
+
+@pytest.fixture
+def tts(monkeypatch):
+    model = FakeTTS()
+    monkeypatch.setattr(voice_tool, "_load_model", lambda: model)
+    return model
+
+
+def fake_transcriber(monkeypatch, *texts):
+    """Cada chamada ao Whisper devolve o próximo texto, com uma palavra a cada 0,1 s."""
+    queue, languages = list(texts), []
+
+    def transcribe(audio_path, output_json, language="pt", **kwargs):
+        languages.append(language)
+        words = [
+            {"word": w, "start": round(i * 0.1, 2), "end": round(i * 0.1 + 0.1, 2)}
+            for i, w in enumerate(queue.pop(0).split())
+        ]
+        payload = {"text": "", "duration": 2.0, "segments": [{"words": words}] if words else []}
+        Path(output_json).write_text(json.dumps(payload), encoding="utf-8")
+        return {"transcript_path": output_json, "transcript": payload}
+
+    monkeypatch.setattr(whisper, "transcribe_audio_impl", transcribe)
+    monkeypatch.setattr(voice_tool, "transcribe_audio_impl", transcribe)
+    return languages
+
+
+needs_ffmpeg = pytest.mark.skipif(not shutil.which("ffmpeg"), reason="requer ffmpeg")
+
+
+@needs_ffmpeg
+def test_create_voice_writes_profile(monkeypatch, tmp_path, tts):
+    fake_transcriber(monkeypatch, "esta é a voz")
+    write_wav(tmp_path / "gravacao.wav", voice(130.81, 12))
+    voice_tool.create_voice_impl(str(tmp_path / "gravacao.wav"), str(tmp_path / "v"), str(tmp_path))
+    assert (tmp_path / "v" / "timbre.safetensors").is_file()
+    score = json.loads((tmp_path / "v" / "partitura.json").read_text(encoding="utf-8"))
+    assert score["median_midi"] == pytest.approx(48, abs=0.3)
+    assert tts.prompts == ["amostra.wav"]
+
+
+@needs_ffmpeg
+@pytest.mark.parametrize("seconds", [5, 20])
+def test_create_voice_rejects_bad_duration(tmp_path, tts, seconds):
+    write_wav(tmp_path / "g.wav", voice(130.81, seconds))
+    with pytest.raises(ValueError, match="de 10 a 15 segundos"):
+        voice_tool.create_voice_impl(str(tmp_path / "g.wav"), str(tmp_path / "v"), str(tmp_path))
+    assert not tts.prompts
+
+
+@needs_ffmpeg
+def test_create_voice_requires_cloning_weights(tmp_path, tts):
+    tts.has_voice_cloning = False
+    write_wav(tmp_path / "g.wav", voice(130.81, 12))
+    with pytest.raises(UserError, match="HF_TOKEN"):
+        voice_tool.create_voice_impl(str(tmp_path / "g.wav"), str(tmp_path / "v"), str(tmp_path))
+
+
+def test_narrate_writes_wav(tmp_path, tts):
+    out = voice_tool.narrate_impl("Olá.", str(tmp_path), str(tmp_path / "n.wav"), str(tmp_path))
+    with wave.open(out) as wav:
+        assert (wav.getnchannels(), wav.getsampwidth(), wav.getframerate(), wav.getnframes()) == (1, 2, 24000, 24000)
+        assert np.frombuffer(wav.readframes(10), "<i2").tolist() == [32767] * 10
+    with pytest.raises(ValueError, match="vazio"):
+        voice_tool.narrate_impl("  ", str(tmp_path), str(tmp_path / "n.wav"), str(tmp_path))
+
+
+def test_route_with_voice():
+    route = graph.route_after_transcribe
+    assert route({"voice_dir": "v", "metadata": {"has_video": True}}) == "write_script"
+    assert route({"voice_dir": None, "metadata": {"has_video": True}}) == "storyboard"
+    assert route({"voice_dir": None, "metadata": {"has_video": False}}) == "plan_scenes"
+
+
+SCRIPT = "Grave a sua voz, conte o que pensou e deixe o aplicativo montar o vídeo. Depois, publique a mensagem."
+
+
+@pytest.mark.parametrize(
+    ("heard", "expected"),
+    [
+        (SCRIPT.lower().replace(",", "").replace(".", ""), True),
+        (SCRIPT.replace("Grave", "Grava"), True),
+        (SCRIPT.replace("conte o que pensou e", ""), False),
+        (SCRIPT.replace("conte o que pensou", "conte o que pensou, conte o que pensou"), False),
+        (SCRIPT.replace("aplicativo", "gato").replace("vídeo", "muro").replace("voz", "luz").replace("mensagem", "x"), False),
+        ("", False),
+    ],
+)
+def test_text_matches(heard, expected):
+    similarity = narration.text_similarity(SCRIPT.split(), heard.split())
+    assert (similarity >= narration.GOOD_TAKE) is expected
+
+
+def narrate_state(tmp_path):
+    (tmp_path / "intermediate").mkdir()
+    (tmp_path / "v").mkdir()
+    (tmp_path / "v" / "partitura.json").write_text('{"median_midi": 48.0}', encoding="utf-8")
+    (tmp_path / "roteiro.txt").write_text(SCRIPT, encoding="utf-8")
+    return {
+        "job_dir": str(tmp_path),
+        "root_dir": str(tmp_path),
+        "voice_dir": str(tmp_path / "v"),
+        "script_path": str(tmp_path / "roteiro.txt"),
+        "metadata": {"has_video": True, "duration": 9.0},
+    }
+
+
+def fake_narrator(monkeypatch, hz=130.81):
+    spoken = []
+
+    def narrate(text, voice_dir, output_wav, allowed_root="."):
+        spoken.append(text)
+        write_wav(output_wav, voice(hz, 2))
+        return output_wav
+
+    monkeypatch.setattr(narration, "narrate_impl", narrate)
+    return spoken
+
+
+FIRST, SECOND = SCRIPT.split(" Depois")[0], "Depois, publique a mensagem."
+
+
+def test_split_sentences_joins_short_ones():
+    text = "Pare e pense um pouco. E agora? Conte a sua ideia para alguém!\nVai dar certo."
+    assert narration.split_sentences(text) == [
+        "Pare e pense um pouco. E agora?",
+        "Conte a sua ideia para alguém! Vai dar certo.",
+    ]
+
+
+def test_split_sentences_joins_short_opening():
+    assert narration.split_sentences("Você sabia? O sono muda tudo.") == ["Você sabia? O sono muda tudo."]
+
+
+def test_narration_check_spells_numbers(monkeypatch, tmp_path):
+    fake_narrator(monkeypatch)
+    calls = []
+
+    def transcribe(audio_path, output_json, spell_numbers=False, **kwargs):
+        calls.append(spell_numbers)
+        words = [{"word": w, "start": 0.1 * i, "end": 0.1 * i + 0.1} for i, w in enumerate(FIRST.split())]
+        return {"transcript_path": output_json, "transcript": {"segments": [{"words": words}]}}
+
+    monkeypatch.setattr(whisper, "transcribe_audio_impl", transcribe)
+    state = narrate_state(tmp_path)
+    Path(state["script_path"]).write_text(FIRST, encoding="utf-8")
+    narration.narrate_node(state)
+    assert calls == [True]
+
+
+def test_numeral_tokens():
+    vocab = {"35": 1, "Ġ2024": 2, "%": 3, "Ġtrinta": 4, "<|0.02|>": 5, "<|pt|>": 6}
+    assert whisper.numeral_tokens(vocab) == [1, 2, 3]
+
+
+def test_example_duration_is_measured(monkeypatch, tmp_path):
+    info = {"has_audio": True, "has_video": False, "duration": 601.0}
+    monkeypatch.setattr(audio.run_ffmpeg, "func", lambda **kwargs: info)
+    state = {"job_dir": str(tmp_path), "root_dir": str(tmp_path), "input_path": "a", "log_path": "l"}
+    with pytest.raises(UserError, match="10 minutos"):
+        audio.ingest_node({**state, "voice_dir": "v"})
+    assert audio.ingest_node({**state, "voice_dir": None})["metadata"] == info
+
+
+def test_narrate_repeats_only_the_bad_sentence(monkeypatch, tmp_path):
+    spoken = fake_narrator(monkeypatch)
+    fake_transcriber(monkeypatch, FIRST.lower(), "um um um", SECOND.lower())
+    result = narration.narrate_node(narrate_state(tmp_path))
+    assert spoken == [FIRST, SECOND, SECOND]
+    assert result["metadata"] == {"has_video": False, "duration": pytest.approx(4.5)}
+    transcript = json.loads(Path(result["transcript_path"]).read_text(encoding="utf-8"))
+    words = [word for segment in transcript["segments"] for word in segment["words"]]
+    assert [word["word"] for word in words] == SCRIPT.split()
+    # A segunda frase começa depois dos 2 s da primeira e da pausa.
+    assert transcript["segments"][1]["words"][0]["start"] == pytest.approx(2.25)
+    with wave.open(result["audio_clean_path"]) as wav:
+        assert wav.getnframes() / wav.getframerate() == pytest.approx(4.5)
+
+
+def test_narrate_accepts_name_whisper_cannot_spell(monkeypatch, tmp_path):
+    spoken = fake_narrator(monkeypatch)
+    fake_transcriber(monkeypatch, FIRST, *["Depois, publique a massagem."] * 5)
+    narration.narrate_node(narrate_state(tmp_path))
+    assert spoken == [FIRST] + [SECOND] * 5
+
+
+def test_narrate_gives_up_on_unintelligible_sentence(monkeypatch, tmp_path):
+    fake_narrator(monkeypatch)
+    fake_transcriber(monkeypatch, *["um"] * 5)
+    with pytest.raises(UserError, match="5 tentativas"):
+        narration.narrate_node(narrate_state(tmp_path))
+
+
+def test_narrate_rejects_another_pitch(monkeypatch, tmp_path):
+    fake_narrator(monkeypatch, hz=196)  # 7 semitons acima da partitura
+    fake_transcriber(monkeypatch, FIRST, SECOND)
+    with pytest.raises(UserError, match="tom"):
+        narration.narrate_node(narrate_state(tmp_path))
+
+
+def fake_llm(monkeypatch):
+    calls = []
+
+    class FakeLLM:
+        def with_structured_output(self, schema):
+            self.schema = schema
+            return self
+
+        def invoke(self, messages):
+            calls.append(self.schema)
+            if self.schema is schemas.NarrationScript:
+                return schemas.NarrationScript(theme="voz", text=SCRIPT)
+            return schemas.ScenePlan(scenes=[{"start": 0, "title": "Sua voz", "icon": "microphone"}])
+
+    monkeypatch.setattr(llm, "ChatOpenAI", lambda **_: FakeLLM())
+    return calls
+
+
+def test_write_script_rejects_silence(monkeypatch, tmp_path):
+    calls = fake_llm(monkeypatch)
+    write_transcript(tmp_path / "t.json")
+    with pytest.raises(ValueError, match="Nenhuma fala reconhecida"):
+        narration.write_script_node({"job_dir": str(tmp_path), "transcript_path": str(tmp_path / "t.json")})
+    assert not calls
+
+
+@pytest.mark.parametrize(("voice_dir", "language"), [("v", None), (None, "pt")])
+def test_example_language_is_detected(monkeypatch, tmp_path, voice_dir, language):
+    (tmp_path / "intermediate").mkdir()
+    languages = fake_transcriber(monkeypatch, "hello")
+    audio.transcribe_node(
+        {
+            "job_dir": str(tmp_path),
+            "root_dir": str(tmp_path),
+            "audio_clean_path": "a.wav",
+            "voice_dir": voice_dir,
+            "metadata": {"duration": 2.0, "has_video": True},
+        }
+    )
+    assert languages == [language]
+
+
+def test_missing_voice_fails_early(monkeypatch, tmp_path, capsys):
+    monkeypatch.setenv("OPENAI_API_KEY", "teste")
+    (tmp_path / "exemplo.mp4").touch()
+    with pytest.raises(SystemExit):
+        cli.main([str(tmp_path / "exemplo.mp4"), "--narrar"], root=tmp_path)
+    assert "--criar-voz" in capsys.readouterr().err
+    assert not (tmp_path / "jobs").exists()
+
+
+@needs_ffmpeg
+def test_graph_from_example_to_video(monkeypatch, tmp_path):
+    monkeypatch.setenv("OPENAI_API_KEY", "teste")
+    example = tmp_path / "exemplo.mp4"
+    lavfi = ["-f", "lavfi", "-i", "color=s=320x240:d=2", "-f", "lavfi", "-i", "sine=440:d=2"]
+    subprocess.run(["ffmpeg", "-v", "error", *lavfi, str(example)], check=True)
+    profile = tmp_path / "voices" / "default"
+    profile.mkdir(parents=True)
+    (profile / "timbre.safetensors").touch()
+    (profile / "partitura.json").write_text('{"median_midi": 48.0}', encoding="utf-8")
+    calls = fake_llm(monkeypatch)
+    fake_transcriber(monkeypatch, "fala do exemplo", FIRST, SECOND)
+    fake_narrator(monkeypatch)
+
+    def download(url, output_dir, allowed_root="."):
+        Path(output_dir).mkdir(parents=True)
+        return shutil.copy2(example, Path(output_dir) / "input.mp4")
+
+    monkeypatch.setattr(runner, "download_audio_impl", download)
+    steps = []
+    runner.run_job(tmp_path, "ab12cd34", "https://youtu.be/a", profile, steps.append)
+
+    assert steps == [
+        "download",
+        "ingest",
+        "preprocess_audio",
+        "transcribe",
+        "write_script",
+        "narrate",
+        "plan_scenes",
+        "render",
+    ]
+    job = next((tmp_path / "jobs").iterdir())
+    info = inspect_media_impl(str(job / "output" / "output_final.mp4"), str(tmp_path))
+    assert (info["width"], info["height"], info["has_audio"]) == (1080, 1920, True)
+    assert info["duration"] == pytest.approx(4.5, abs=0.2)
+    assert calls == [schemas.NarrationScript, schemas.ScenePlan]
+    assert not (job / "scenes").exists()
+
+
+@pytest.mark.parametrize(
+    ("args", "message"),
+    [(["https://evil.com/a", "--narrar"], "Use um link"), (["https://youtu.be/a"], "arquivo não encontrado")],
+)
+def test_cli_rejects_link(monkeypatch, tmp_path, capsys, args, message):
+    monkeypatch.setenv("OPENAI_API_KEY", "teste")
+    monkeypatch.setattr(cli, "has_voice", lambda voice_dir: True)
+    with pytest.raises(SystemExit):
+        cli.main(args, root=tmp_path)
+    assert message in capsys.readouterr().err
+    assert not (tmp_path / "jobs").exists()
