@@ -453,12 +453,26 @@ def test_graph_without_voice_keeps_the_drawn_scenes(monkeypatch, tmp_path):
     monkeypatch.setenv("OPENAI_API_KEY", "teste")
     write_wav(tmp_path / "fala.wav", voice(130.81, 2))
     calls = fake_llm(monkeypatch)
+    monkeypatch.setattr(runner, "wait_until_idle", lambda: pytest.fail("não usa o motor"))
     fake_transcriber(monkeypatch, "minha fala")
     steps = []
     output = runner.run_job(tmp_path, "ab12cd34", str(tmp_path / "fala.wav"), None, steps.append)
     assert steps == ["ingest", "preprocess_audio", "transcribe", "plan_scenes", "render"]
     assert inspect_media_impl(output, str(tmp_path))["has_audio"]
     assert calls == [schemas.ScenePlan]
+
+
+@pytest.mark.parametrize("source", ["https://youtu.be/a", "fala.wav", "roteiro.txt"])
+def test_motor_off_stops_before_any_work(monkeypatch, tmp_path, source):
+    def wait():
+        raise UserError("O motor de vídeo não respondeu.")
+
+    monkeypatch.setattr(runner, "wait_until_idle", wait)
+    monkeypatch.setattr(runner, "download_audio_impl", lambda *args: pytest.fail("baixou antes do motor"))
+    steps = []
+    with pytest.raises(UserError, match="não respondeu"):
+        runner.run_job(tmp_path, "ab12cd34", source, tmp_path / "voz", steps.append)
+    assert steps == [] and not (tmp_path / "jobs").exists()
 
 
 @pytest.mark.parametrize(

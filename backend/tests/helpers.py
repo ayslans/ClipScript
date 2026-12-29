@@ -4,6 +4,7 @@ from pathlib import Path
 
 import jwt
 
+from app.agent import runner
 from app.agent.nodes import footage
 from app.services import job_queue
 
@@ -49,6 +50,7 @@ def fake_footage(monkeypatch, seconds, on_call=lambda: None):
         return output_mp4
 
     monkeypatch.setattr(footage, "create_footage_video_impl", create)
+    monkeypatch.setattr(runner, "wait_until_idle", lambda: None)
     return calls
 
 

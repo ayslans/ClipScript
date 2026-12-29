@@ -57,7 +57,7 @@ export function JobDetail({ id }: { id: string }) {
             className="h-2 w-full overflow-hidden rounded-full accent-primary"
           />
           <p className="text-sm text-muted-foreground">
-            Etapa {stepIndex + 1} de {steps.length}. Leva alguns minutos, e você pode fechar esta página.
+            {stepIndex >= 0 && `Etapa ${stepIndex + 1} de ${steps.length}. `}Leva alguns minutos, e você pode fechar esta página.
           </p>
         </div>
       )}

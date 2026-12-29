@@ -97,7 +97,7 @@ flowchart LR
 | Leitura do exemplo | "O vídeo de exemplo passa de 10 minutos.", "Transmissões ao vivo não são aceitas." ou "O arquivo do vídeo de exemplo é grande demais." | Usar outro link. |
 | Roteiro | "Nenhuma fala reconhecida no exemplo." | Usar um exemplo com fala. |
 | Narração | "A narração falhou após 5 tentativas nesta frase", seguida da frase, ou aviso de que o tom se afastou da voz | Tentar de novo, com outro roteiro. |
-| Cenas | "O motor de vídeo não respondeu. Confira se o contêiner "motor" está ligado." | Pedir ao Operador da instalação que confira o motor e tentar de novo. |
+| Início ou cenas | "O motor de vídeo não respondeu. Confira se o contêiner "motor" está ligado." | Pedir ao Operador da instalação que confira o motor e tentar de novo. |
 | Cenas | "Não foi possível buscar as cenas no Pexels. Confira a PEXELS_API_KEY ou tente de novo em uma hora." | Conferir a chave e o limite de buscas na conta do Pexels. |
 | Cenas | "O motor de vídeo não recebeu a narração. Confira a MOTOR_KEY." | Pedir ao Operador da instalação que confira a chave. |
 | Cenas | "O motor de vídeo foi reiniciado durante a montagem.", "O motor de vídeo passou de 30 minutos.", "O motor de vídeo não conseguiu montar as cenas." ou "O vídeo saiu incompleto.", seguidos de "Tente de novo." | Tentar de novo. |

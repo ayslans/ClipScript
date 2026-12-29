@@ -45,7 +45,7 @@ Variáveis de ambiente (`.env`, lido por `load_dotenv`): `OPENAI_API_KEY` (obrig
 | `backend/app/agent/tools/whisper.py` | Adaptador faster-whisper; grava `transcript.json`; modelo em cache por `lru_cache` |
 | `backend/app/agent/tools/score.py` | Partitura da fala: nota, duração e intensidade de cada palavra |
 | `backend/app/agent/tools/voice.py` | Perfil de voz e narração com Pocket TTS |
-| `backend/app/agent/tools/motor.py` | Cliente HTTP do motor: cria, acompanha, baixa e apaga a tarefa; `missing_motor_keys` |
+| `backend/app/agent/tools/motor.py` | Cliente HTTP do motor: cria, acompanha, baixa e apaga a tarefa, e a refaz uma vez se um termo ficar sem cena; `missing_motor_keys` e `wait_until_idle` |
 | `backend/app/agent/tools/hyperframes.py` | Adaptador do CLI: `lint`, `check`, `snapshot`, `render` |
 | `backend/app/agent/tools/scene_renderer.py` | Vídeo de entrada só de áudio: tempo das cenas e legendas, layout, desenho dos quadros e envio ao FFmpeg. Nos vídeos narrados, `burn_captions_impl` só põe a legenda sobre as cenas. `ICONS` é o vocabulário de ícones do LLM |
 | `backend/config/DESIGN.md` | Guia visual das entradas com vídeo, enviado inteiro ao LLM; valores iniciais neutros |
@@ -97,7 +97,7 @@ Com `--narrar` ou pela API (`voice_dir` no estado), o vídeo de exemplo só forn
                                  -> legenda -> output/render_voiced.mp4 -> ducking, se houver trilha -> output/output_final.mp4
 ```
 
-Em `footage`, `release_models` libera os modelos de voz antes do motor, pois os dois não cabem juntos na memória. O motor recebe roteiro e termos em `POST /api/v1/videos`, busca `voz.mp3` em `POST /motor/v1/audio/speech` da API e monta as cenas sem legenda nem música. O MP4 dele é conferido (faixas e duração) antes da legenda. Falha do motor vira `UserError`, sem volta ao visual antigo.
+Antes do primeiro nó, `run_job` chama `wait_until_idle`: motor desligado ou ocupado aparece antes de carregar modelos ou gastar créditos. Em `footage`, `release_models` libera os modelos de voz antes do motor, pois os dois não cabem juntos na memória. O motor recebe roteiro e termos em `POST /api/v1/videos`, busca `voz.mp3` em `POST /motor/v1/audio/speech` da API e monta as cenas sem legenda nem música. O MP4 dele é conferido (faixas e duração) antes da legenda. Falha do motor vira `UserError`, sem volta ao visual antigo.
 
 `narrate` fala frase por frase: gerar o roteiro inteiro de uma vez pulava trechos. Cada frase é transcrita e refeita até `NARRATION_TAKES` vezes; vale a primeira com semelhança `GOOD_TAKE` ou, no fim, a melhor acima de `ACCEPTABLE_TAKE`. Depois, a mediana do tom não pode se afastar mais de `MAX_PITCH_SHIFT` semitons da partitura da voz.
 
@@ -125,7 +125,7 @@ O estado carrega caminhos e metadados; o conteúdo fica em disco. Exceções den
 Remova cada item ao resolvê-lo.
 
 1. Erro de ambiente no CLI `hyperframes` é tratado como erro de geração e consome tentativas.
-2. Uma montagem abandonada segue no motor até terminar, e a próxima espera: a API dele não cancela tarefas.
+2. Uma montagem abandonada segue no motor até terminar, pois a API dele não cancela tarefas. O próximo vídeo narrado espera antes de começar.
 3. As cenas reais ainda não foram provadas com um vídeo completo e o Pexels.
 
 ## Comandos

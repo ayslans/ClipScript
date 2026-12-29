@@ -7,6 +7,7 @@ from pathlib import Path
 from app.agent.graph import build_video_agent_graph
 from app.agent.state import PipelineState
 from app.agent.tools.download import download_audio_impl
+from app.agent.tools.motor import wait_until_idle
 from app.core.errors import UserError
 
 
@@ -18,6 +19,9 @@ def run_job(
     on_step: Callable[[str], None] = lambda step: None,
 ) -> str:
     """Executa um job e devolve o caminho do vídeo; a entrada é um link, uma mídia ou um roteiro pronto (.txt)."""
+    # Nos vídeos narrados, o motor desligado ou ocupado é descoberto antes de carregar modelos e gastar créditos.
+    if voice_dir or source.endswith(".txt"):
+        wait_until_idle()
     job_dir = root / "jobs" / job_id
     input_dir = job_dir / "input"
     input_path, script_path = Path(), ""

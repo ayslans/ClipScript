@@ -46,6 +46,9 @@ def fake_motor(monkeypatch, states, *, created=None, download=None, deleted=None
             raise state
         if isinstance(state, httpx.Response):
             return state
+        if request.url.path == "/api/v1/tasks":  # aqui, `state` é a lista de estados das tarefas
+            tasks = [{"task_id": f"t{index}", "state": item} for index, item in enumerate(state)]
+            return httpx.Response(200, json={"status": 200, "data": {"tasks": tasks, "total": len(tasks)}})
         data = {"task_id": "t1", "state": state, "audio_duration": 10, **task}
         return httpx.Response(200, json={"status": 200, "data": data})
 
@@ -197,6 +200,36 @@ def test_unreadable_script_keeps_the_video(tmp_path, monkeypatch, caplog, script
     with caplog.at_level(logging.WARNING, logger="uvicorn.error"):
         assert Path(create(tmp_path)).read_bytes() == b"mp4"
     assert "conferir as cenas" in caplog.text and methods(calls).count("POST") == 1
+
+
+def test_waits_for_abandoned_tasks(monkeypatch):
+    calls = fake_motor(monkeypatch, [[1, 4], DOWN, [1, 4], [1, -1]])
+    motor.wait_until_idle()
+    assert [(c.method, c.url.path) for c in calls] == [("GET", "/api/v1/tasks")] * 4
+    # A lista vem da mais antiga para a mais nova, com 10 por página: a tarefa ativa pode estar na segunda.
+    assert {c.url.params["page_size"] for c in calls} == {"1000"}
+
+
+def test_idle_motor_does_not_wait(monkeypatch):
+    assert len(fake_motor(monkeypatch, [[]])) == 0
+    motor.wait_until_idle()
+
+
+@pytest.mark.parametrize(
+    "failure", [DOWN, httpx.Response(404), httpx.Response(200, json={"data": {}}), httpx.Response(401)]
+)
+def test_motor_off_is_reported_before_the_work(monkeypatch, failure):
+    fake_motor(monkeypatch, [failure] * 5)
+    with pytest.raises(UserError, match="não respondeu"):
+        motor.wait_until_idle()
+
+
+def test_endless_task_is_reported(monkeypatch):
+    fake_motor(monkeypatch, itertools.repeat([4]))
+    clock = itertools.count(step=1000)
+    monkeypatch.setattr(motor.time, "monotonic", lambda: next(clock))
+    with pytest.raises(UserError, match="30 minutos"):
+        motor.wait_until_idle()
 
 
 def test_timeout(tmp_path, monkeypatch):

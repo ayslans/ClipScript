@@ -5,6 +5,7 @@ import math
 import os
 import re
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -88,28 +89,51 @@ def _create_task(client: httpx.Client, job_id: str, script: str, terms: list[str
     return task_id
 
 
-def _wait(client: httpx.Client, task_id: str) -> dict[str, Any]:
-    """Acompanha a tarefa até o fim, tolerando falhas breves de consulta."""
+def _poll(client: httpx.Client, path: str, is_done: Callable[[dict[str, Any]], bool]) -> dict[str, Any]:
+    """Consulta até `is_done`, tolerando falhas breves. O 404 volta a quem chamou."""
     deadline = time.monotonic() + MOTOR_TIMEOUT
     failures = 0
     while True:
         try:
-            task = _data(client.get(f"/api/v1/tasks/{task_id}"))
-            if task["state"] not in (PROCESSING, COMPLETE, FAILED):
-                raise ValueError("estado desconhecido")
+            data = _data(client.get(path))
+            done = is_done(data)
         except BAD_RESPONSE as error:
             if isinstance(error, httpx.HTTPStatusError) and error.response.status_code == 404:
-                raise UserError("O motor de vídeo foi reiniciado durante a montagem. Tente de novo.") from None
+                raise
             failures += 1
             if failures == MAX_POLL_FAILURES:
                 raise _unavailable(error) from None
         else:
             failures = 0
-            if task["state"] != PROCESSING:
-                return task
+            if done:
+                return data
         if time.monotonic() > deadline:
             raise UserError("O motor de vídeo passou de 30 minutos. Tente de novo.")
         time.sleep(POLL_SECONDS)
+
+
+def _is_finished(task: dict[str, Any]) -> bool:
+    if task["state"] not in (PROCESSING, COMPLETE, FAILED):
+        raise ValueError("estado desconhecido")
+    return task["state"] != PROCESSING
+
+
+def _wait(client: httpx.Client, task_id: str) -> dict[str, Any]:
+    """Acompanha a tarefa até o fim."""
+    try:
+        return _poll(client, f"/api/v1/tasks/{task_id}", _is_finished)
+    except httpx.HTTPStatusError:
+        raise UserError("O motor de vídeo foi reiniciado durante a montagem. Tente de novo.") from None
+
+
+def wait_until_idle() -> None:
+    """Espera o motor terminar montagens abandonadas, que não cabem na memória junto com uma narração."""
+    with motor_client() as client:
+        try:
+            # page_size máximo: por padrão, a lista traz só as 10 tarefas mais antigas.
+            _poll(client, "/api/v1/tasks?page_size=1000", lambda data: all(map(_is_finished, data["tasks"])))
+        except httpx.HTTPStatusError as error:
+            raise _unavailable(error) from None
 
 
 def _check(task: dict[str, Any]) -> None:

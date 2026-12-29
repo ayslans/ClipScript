@@ -17,6 +17,14 @@ test("mostra a etapa em linguagem simples", async () => {
   expect(screen.getByRole("progressbar")).toHaveAttribute("value", "6")
 })
 
+test("espera antes da primeira etapa não parece erro", async () => {
+  detail({ step: null })
+  renderWithQuery(<JobDetail id={job.id} />)
+  expect(await screen.findByText("Começando")).toBeVisible()
+  expect(screen.getByText(/você pode fechar esta página/)).toBeVisible()
+  expect(screen.queryByText(/Etapa 0/)).toBeNull()
+})
+
 test("mostra a busca das cenas como última etapa", async () => {
   detail({ step: "footage" })
   renderWithQuery(<JobDetail id={job.id} />)
