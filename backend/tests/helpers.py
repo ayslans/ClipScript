@@ -1,8 +1,17 @@
 import time
 
+import jwt
+
 from app.services import job_queue
 
 URL = "https://youtu.be/abc"
+SECRET = "segredo-de-teste-com-32-caracteres"
+
+
+def bearer(secret=SECRET, algorithm="HS256", **claims):
+    payload = {"sub": "ana", "exp": int(time.time()) + 60, **claims}
+    payload = {name: value for name, value in payload.items() if value is not None}
+    return {"Authorization": f"Bearer {jwt.encode(payload, secret, algorithm=algorithm)}"}
 
 
 def fake_run(monkeypatch, body=lambda job_dir, on_step: None):

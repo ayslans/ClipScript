@@ -4,7 +4,7 @@ import threading
 
 import pytest
 from fastapi.testclient import TestClient
-from helpers import URL, fake_run, wait_for
+from helpers import URL, bearer, fake_run, wait_for
 
 from app.main import create_app
 from app.services.drive_folder import WEEK_FILE
@@ -205,7 +205,7 @@ def test_restart_resumes_queue(root, folder, monkeypatch):
         (job_dir / "job.json").write_text(
             json.dumps({**job, "created_at": f"2026-12-29T00:00:0{number}+00:00"}), encoding="utf-8"
         )
-    with TestClient(create_app(root), base_url="http://localhost") as client:
+    with TestClient(create_app(root), base_url="http://localhost", headers=bearer()) as client:
         wait_for(client, "ab12cd32", "completed")
         assert "interrompido" in client.get("/api/jobs/ab12cd30").json()["error"]
     assert [call.split("jobs")[1][1:9] for call in calls] == ["ab12cd31", "ab12cd32"]

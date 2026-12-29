@@ -3,7 +3,7 @@ import threading
 
 import pytest
 from fastapi.testclient import TestClient
-from helpers import URL, fake_run, wait_for
+from helpers import URL, bearer, fake_run, wait_for
 
 from app.core.errors import UserError
 from app.main import create_app
@@ -67,7 +67,7 @@ def test_restart_marks_interrupted(root):
     (job_dir / "job.json").write_text(
         json.dumps({**job, "created_at": "2026-12-29T00:00:00+00:00"}), encoding="utf-8"
     )
-    with TestClient(create_app(root), base_url="http://localhost") as client:
+    with TestClient(create_app(root), base_url="http://localhost", headers=bearer()) as client:
         jobs = client.get("/api/jobs").json()
     assert len(jobs) == 1 and jobs[0]["status"] == "failed" and "interrompido" in jobs[0]["error"]
 

@@ -12,3 +12,5 @@ fastapi>=0.170
 uvicorn>=0.58
 yt-dlp[default]>=2026.12.12
 num2words>=0.5.14
+pyjwt>=2.10
+python-multipart>=0.0.20

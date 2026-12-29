@@ -2,6 +2,7 @@ import json
 
 import pytest
 from fastapi.testclient import TestClient
+from helpers import SECRET, bearer
 
 from app.main import create_app
 
@@ -9,6 +10,9 @@ from app.main import create_app
 @pytest.fixture
 def root(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "teste")
+    monkeypatch.setenv("API_JWT_SECRET", SECRET)
+    monkeypatch.setenv("API_USER", "ana")
+    monkeypatch.setenv("API_PASSWORD", "senha-de-teste")
     voice = tmp_path / "voices" / "default"
     voice.mkdir(parents=True)
     (voice / "timbre.safetensors").touch()
@@ -19,5 +23,5 @@ def root(tmp_path, monkeypatch):
 
 @pytest.fixture
 def client(root):
-    with TestClient(create_app(root), base_url="http://localhost") as test_client:
+    with TestClient(create_app(root), base_url="http://localhost", headers=bearer()) as test_client:
         yield test_client
