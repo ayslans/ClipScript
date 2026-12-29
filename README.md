@@ -137,7 +137,7 @@ O `.env` e as pastas `jobs/` e `voices/` estão no `.gitignore`. Nunca publique 
 
 A página acompanha cada etapa e, no fim, mostra o vídeo e o roteiro. Do exemplo só é aproveitado o tema: nenhuma imagem ou som dele entra no resultado. Use links de acordo com os termos de cada plataforma.
 
-A página e a API ficam acessíveis apenas no seu computador. A página abre sem login: não publique as portas na internet. Para usar o Swagger, entre em http://localhost:8000/login; o acesso dura uma hora.
+A página e a API ficam acessíveis apenas no seu computador. A página abre sem login: não publique as portas na internet. Para usar o Swagger, entre em http://localhost:8000/login; o acesso dura uma hora. Para enviar o token como Bearer nas chamadas, clique em "Authorize" e informe o mesmo usuário e senha.
 
 ### Vídeos da semana
 

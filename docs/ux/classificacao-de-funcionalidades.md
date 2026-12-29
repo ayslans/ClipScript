@@ -201,6 +201,7 @@ A marca "ainda não atendido" indica o requisito Previsto ou Sugestão que cobre
 ### HU20: Acessar a API com segurança
 - O operador deve conseguir entrar em http://localhost:8000/login e abrir o Swagger. **[Essencial]**
 - O sistema deve recusar todo pedido à API sem um JWT válido. **[Essencial]**
+- O operador deve conseguir autorizar as chamadas do Swagger com um token Bearer, pelo botão "Authorize". **[Não essencial]**
 - O sistema deve encerrar o acesso depois de uma hora. **[Essencial]**
 - O sistema deve impedir o início da API sem segredo, usuário e senha definidos, e informar qual falta. **[Essencial]**
 - A página deve continuar funcionando sem pedir login ao Criador de conteúdo. **[Essencial]**

@@ -11,6 +11,7 @@ import jwt
 from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import HTMLResponse, RedirectResponse, Response
+from fastapi.security import OAuth2PasswordBearer
 from pydantic import BaseModel
 
 COOKIE = "clipscript_token"
@@ -52,18 +53,33 @@ def load_credentials() -> Credentials:
     )
 
 
-def require_token(request: Request) -> None:
-    scheme, _, token = request.headers.get("Authorization", "").partition(" ")
-    token = token if scheme.lower() == "bearer" else request.cookies.get(COOKIE, "")
+# Mostra o botão Authorize e o cadeado no Swagger. Sem Bearer, vale o cookie do /login.
+bearer = OAuth2PasswordBearer(tokenUrl="/token", scheme_name="Bearer", auto_error=False)
+
+
+def require_token(request: Request, token: Annotated[str | None, Depends(bearer)] = None) -> None:
     try:
         jwt.decode(
-            token,
+            token if token is not None else request.cookies.get(COOKIE, ""),
             request.app.state.credentials.secret,
             algorithms=["HS256"],
             options={"require": ["exp", "sub"]},
         )
     except jwt.InvalidTokenError as error:
-        raise HTTPException(401, "Entre em /login para usar a API.") from error
+        raise HTTPException(
+            401, "Entre em /login para usar a API.", headers={"WWW-Authenticate": "Bearer"}
+        ) from error
+
+
+def issue_token(credentials: Credentials, username: str, password: str) -> str | None:
+    user_ok = secrets.compare_digest(username.encode(), credentials.user.encode())
+    password_ok = secrets.compare_digest(password.encode(), credentials.password.encode())
+    if not (user_ok and password_ok):
+        time.sleep(FAILURE_DELAY)
+        return None
+    now = int(time.time())
+    claims = {"sub": credentials.user, "iat": now, "exp": now + SESSION_SECONDS}
+    return jwt.encode(claims, credentials.secret, algorithm="HS256")
 
 
 router = APIRouter(include_in_schema=False)
@@ -76,19 +92,23 @@ def show_login() -> HTMLResponse:
 
 @router.post("/login")
 def login(request: Request, username: Annotated[str, Form()], password: Annotated[str, Form()]) -> Response:
-    credentials = request.app.state.credentials
-    user_ok = secrets.compare_digest(username.encode(), credentials.user.encode())
-    password_ok = secrets.compare_digest(password.encode(), credentials.password.encode())
-    if not (user_ok and password_ok):
-        time.sleep(FAILURE_DELAY)
+    token = issue_token(request.app.state.credentials, username, password)
+    if not token:
         page = LOGIN_PAGE.replace("<!--error-->", '<p role="alert">Usuário ou senha incorretos.</p>')
         return HTMLResponse(page, status_code=401)
-    now = int(time.time())
-    claims = {"sub": credentials.user, "iat": now, "exp": now + SESSION_SECONDS}
     response = RedirectResponse("/docs", status_code=303)
-    token = jwt.encode(claims, credentials.secret, algorithm="HS256")
     response.set_cookie(COOKIE, token, max_age=SESSION_SECONDS, httponly=True, samesite="strict")
     return response
+
+
+@router.post("/token")
+def create_token(
+    request: Request, username: Annotated[str, Form()], password: Annotated[str, Form()]
+) -> dict[str, str | int]:
+    token = issue_token(request.app.state.credentials, username, password)
+    if not token:
+        raise HTTPException(401, "Usuário ou senha incorretos.")
+    return {"access_token": token, "token_type": "bearer", "expires_in": SESSION_SECONDS}
 
 
 @router.get("/docs")

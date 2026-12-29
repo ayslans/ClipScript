@@ -30,6 +30,22 @@ def test_everything_needs_token(anonymous, client):
     assert (docs.status_code, docs.headers["location"]) == (303, "/login")
 
 
+def test_swagger_authorizes_with_bearer(anonymous, client):
+    schema = client.get("/openapi.json").json()
+    [(name, scheme)] = schema["components"]["securitySchemes"].items()
+    assert scheme["type"] == "oauth2" and scheme["flows"]["password"]["tokenUrl"] == "/token"
+    for path, methods in schema["paths"].items():
+        for method, operation in methods.items():
+            assert operation["security"] == [{name: []}], (method, path)
+
+    response = anonymous.post("/token", data={**LOGIN, "grant_type": "password"})
+    token = response.json()
+    assert token["token_type"] == "bearer" and token["expires_in"] == 3600
+    assert "set-cookie" not in response.headers
+    headers = {"Authorization": f"Bearer {token['access_token']}"}
+    assert anonymous.get("/api/jobs", headers=headers).status_code == 200
+
+
 def test_login_opens_swagger(anonymous):
     assert "Entrar" in anonymous.get("/login").text
     response = anonymous.post("/login", data=LOGIN)
@@ -44,6 +60,8 @@ def test_wrong_login(anonymous, wrong):
     response = anonymous.post("/login", data={**LOGIN, **wrong})
     assert response.status_code == 401 and "Usuário ou senha incorretos." in response.text
     assert "set-cookie" not in response.headers
+    refused = anonymous.post("/token", data={**LOGIN, **wrong})
+    assert refused.status_code == 401 and "access_token" not in refused.text
 
 
 @pytest.mark.parametrize(
