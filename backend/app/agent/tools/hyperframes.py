@@ -3,7 +3,7 @@ from __future__ import annotations
 import shutil
 import subprocess
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field
@@ -18,7 +18,7 @@ ALLOWED_HF_SUBCOMMANDS = {"lint", "check", "snapshot", "render"}
 def _resolve_npx() -> str:
     npx_bin = shutil.which("npx")
     if not npx_bin:
-        raise EnvironmentError("npx não encontrado no PATH. Instale Node.js 22.19+.")
+        raise OSError("npx não encontrado no PATH. Instale Node.js 22.19+.")
     return npx_bin
 
 
@@ -26,7 +26,7 @@ def _run_hf(
     subcommand: str,
     args: list[str],
     cwd: Path,
-    log_path: Optional[Path] = None,
+    log_path: Path | None = None,
     timeout: int = 300,
 ) -> subprocess.CompletedProcess[str]:
     if subcommand not in ALLOWED_HF_SUBCOMMANDS:
@@ -36,6 +36,7 @@ def _run_hf(
     cmd = [npx_bin, "--yes", HYPERFRAMES_PACKAGE, subcommand, *args]
     result = subprocess.run(
         cmd,
+        check=False,
         cwd=str(cwd),
         capture_output=True,
         text=True,
@@ -65,7 +66,7 @@ def validate_project_impl(
     snapshots_dir: str,
     sample_times: list[float],
     allowed_root: str = ".",
-    log_path: Optional[str] = None,
+    log_path: str | None = None,
 ) -> dict[str, Any]:
     cwd = validate_safe_path(project_dir, allowed_root)
     snap_dir = validate_safe_path(snapshots_dir, allowed_root)
@@ -104,7 +105,7 @@ def render_project_impl(
     project_dir: str,
     output_mp4: str,
     allowed_root: str = ".",
-    log_path: Optional[str] = None,
+    log_path: str | None = None,
 ) -> str:
     cwd = validate_safe_path(project_dir, allowed_root)
     out = validate_safe_path(output_mp4, allowed_root)
@@ -129,14 +130,14 @@ class ValidateHFInput(BaseModel):
         min_length=1, description="Instantes a capturar, em segundos."
     )
     allowed_root: str = Field(default=".", description="Diretório raiz permitido.")
-    log_path: Optional[str] = Field(default=None, description="Arquivo de log opcional.")
+    log_path: str | None = Field(default=None, description="Arquivo de log opcional.")
 
 
 class RenderHFInput(BaseModel):
     project_dir: str = Field(description="Diretório do projeto HyperFrames validado.")
     output_mp4: str = Field(description="Caminho do MP4 de saída.")
     allowed_root: str = Field(default=".", description="Diretório raiz permitido.")
-    log_path: Optional[str] = Field(default=None, description="Arquivo de log opcional.")
+    log_path: str | None = Field(default=None, description="Arquivo de log opcional.")
 
 
 @tool("hyperframes_validate", args_schema=ValidateHFInput)
@@ -145,7 +146,7 @@ def hyperframes_validate(
     snapshots_dir: str,
     sample_times: list[float],
     allowed_root: str = ".",
-    log_path: Optional[str] = None,
+    log_path: str | None = None,
 ) -> dict[str, Any]:
     """Executa lint, check e snapshot no projeto HyperFrames."""
     return validate_project_impl(
@@ -162,7 +163,7 @@ def hyperframes_render(
     project_dir: str,
     output_mp4: str,
     allowed_root: str = ".",
-    log_path: Optional[str] = None,
+    log_path: str | None = None,
 ) -> dict[str, str]:
     """Renderiza o projeto HyperFrames validado para MP4."""
     mp4 = render_project_impl(

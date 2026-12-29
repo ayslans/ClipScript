@@ -1,0 +1,49 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - name: Lint
+        run: pipx run ruff==0.17.8 check .
+      # Os testes usam o FFmpeg e as fontes da imagem.
+      - name: Imagem Docker
+        run: docker build -t clipscript backend
+      - name: Testes
+        run: |
+          docker run --rm --entrypoint bash clipscript -c \
+            '/opt/venv/bin/pip install -q --target /tmp/pt pytest && PYTHONPATH=/tmp/pt /opt/venv/bin/python -m pytest -q -p no:cacheprovider tests'
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+      # Inclui a checagem de tipos e o build do Next.js.
+      - name: Imagem Docker
+        run: docker build -t clipscript-web .

@@ -3,8 +3,7 @@ from __future__ import annotations
 import json
 import os
 from functools import lru_cache
-from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 from faster_whisper import WhisperModel
 from langchain_core.tools import tool
@@ -29,7 +28,7 @@ def transcribe_audio_impl(
     audio_path: str,
     output_json: str,
     language: str | None = "pt",
-    model_size: Optional[str] = None,
+    model_size: str | None = None,
     allowed_root: str = ".",
     spell_numbers: bool = False,
 ) -> dict[str, Any]:
@@ -92,7 +91,7 @@ class TranscribeInput(BaseModel):
     audio_path: str = Field(description="Caminho do áudio WAV limpo (16kHz mono).")
     output_json: str = Field(description="Caminho de saída para transcript.json.")
     language: str | None = Field(default="pt", description="Código ISO do idioma; None detecta.")
-    model_size: Optional[str] = Field(
+    model_size: str | None = Field(
         default=None, description="Modelo faster-whisper (ex: medium, large-v3-turbo)."
     )
     allowed_root: str = Field(default=".", description="Diretório raiz permitido.")
@@ -104,7 +103,7 @@ def transcribe_audio(
     audio_path: str,
     output_json: str,
     language: str | None = "pt",
-    model_size: Optional[str] = None,
+    model_size: str | None = None,
     allowed_root: str = ".",
     spell_numbers: bool = False,
 ) -> dict[str, Any]:
