@@ -54,6 +54,7 @@ Variáveis de ambiente (`.env`, lido por `load_dotenv`): `OPENAI_API_KEY` (obrig
 | `backend/jobs/` | Artefatos por execução, inclusive `scenes/`, a composição gerada pelo LLM e sobrescrita a cada tentativa |
 | `frontend/src/` | Página: `proxy.ts` (assina com JWT os pedidos à API), `app/` (rotas), `components/`, `hooks/queries.ts` (TanStack Query), `stores/selection.ts` (job selecionado), `lib/api.ts` (contratos Zod e chamadas). Testes em `frontend/tests/` |
 | `docker-compose.yml` | Sobe `api` e `web`, com portas só em `127.0.0.1` |
+| `.github/workflows/ci.yml` | Lint, testes e imagens Docker a cada pull request e na `main` |
 | `backend/Dockerfile` | Imagem com Python, Node.js, FFmpeg e Chromium, sem root |
 | `backend/requirements.txt` | Dependências com versão mínima, sem lockfile |
 
