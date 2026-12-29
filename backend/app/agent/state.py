@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import Any, Literal, Optional, TypedDict
+from typing import Any, Literal, TypedDict
 
 
 class PipelineState(TypedDict):
@@ -8,7 +8,7 @@ class PipelineState(TypedDict):
     root_dir: str
     job_dir: str
     input_path: str
-    music_path: Optional[str]
+    music_path: str | None
     voice_dir: str | None
     design_md_path: str
     scenes_dir: str

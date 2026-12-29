@@ -3,7 +3,7 @@ from __future__ import annotations
 import json
 import subprocess
 from pathlib import Path
-from typing import Any, Literal, Optional
+from typing import Any, Literal
 
 from langchain_core.tools import tool
 from pydantic import BaseModel, Field
@@ -33,7 +33,7 @@ def validate_safe_path(target: str | Path, allowed_root: str | Path) -> Path:
 def _run_media_cmd(
     binary: str,
     args: list[str],
-    log_path: Optional[Path] = None,
+    log_path: Path | None = None,
     timeout: int = 300,
 ) -> subprocess.CompletedProcess[str]:
     if binary not in ALLOWED_FFMPEG_BINARIES:
@@ -41,6 +41,7 @@ def _run_media_cmd(
 
     result = subprocess.run(
         [binary, *args],
+        check=False,
         capture_output=True,
         text=True,
         shell=False,
@@ -66,7 +67,7 @@ def _run_media_cmd(
 def inspect_media_impl(
     input_path: str,
     allowed_root: str = ".",
-    log_path: Optional[str] = None,
+    log_path: str | None = None,
 ) -> dict[str, Any]:
     src = validate_safe_path(input_path, allowed_root)
     if not src.exists():
@@ -134,7 +135,7 @@ def extract_clean_audio_impl(
     output_wav: str,
     remove_silence: bool = False,
     allowed_root: str = ".",
-    log_path: Optional[str] = None,
+    log_path: str | None = None,
     sample_rate: int = 16000,
 ) -> str:
     """Extrai WAV mono normalizado a -16 LUFS; 16 kHz é a taxa do Whisper."""
@@ -173,7 +174,7 @@ def mux_voice_impl(
     voice_path: str,
     output_path: str,
     allowed_root: str = ".",
-    log_path: Optional[str] = None,
+    log_path: str | None = None,
 ) -> str:
     """Define a voz original, com reverb, como única faixa de áudio do vídeo renderizado."""
     vid = validate_safe_path(video_path, allowed_root)
@@ -207,7 +208,7 @@ def mix_audio_ducking_impl(
     output_path: str,
     music_volume: float = 0.25,
     allowed_root: str = ".",
-    log_path: Optional[str] = None,
+    log_path: str | None = None,
 ) -> str:
     """Aplica compressão sidechain (ducking) para atenuar a trilha durante a fala."""
     vid = validate_safe_path(video_path, allowed_root)
@@ -253,13 +254,13 @@ class RunFFmpegInput(BaseModel):
         description="Operação FFmpeg/FFprobe permitida."
     )
     input_path: str = Field(description="Caminho do vídeo ou áudio de entrada.")
-    output_path: Optional[str] = Field(
+    output_path: str | None = Field(
         default=None, description="Caminho do arquivo de saída (obrigatório exceto inspect)."
     )
-    music_path: Optional[str] = Field(
+    music_path: str | None = Field(
         default=None, description="Trilha de fundo para a ação mix_ducking."
     )
-    voice_path: Optional[str] = Field(
+    voice_path: str | None = Field(
         default=None, description="Arquivo com a voz original para a ação mux_voice."
     )
     remove_silence: bool = Field(
@@ -269,20 +270,20 @@ class RunFFmpegInput(BaseModel):
         default=0.25, ge=0.05, le=1.0, description="Volume base da música (0.05 a 1.0)."
     )
     allowed_root: str = Field(default=".", description="Diretório raiz permitido.")
-    log_path: Optional[str] = Field(default=None, description="Arquivo de log opcional.")
+    log_path: str | None = Field(default=None, description="Arquivo de log opcional.")
 
 
 @tool("run_ffmpeg", args_schema=RunFFmpegInput)
 def run_ffmpeg(
     action: Literal["inspect", "extract_clean_audio", "mux_voice", "mix_ducking"],
     input_path: str,
-    output_path: Optional[str] = None,
-    music_path: Optional[str] = None,
-    voice_path: Optional[str] = None,
+    output_path: str | None = None,
+    music_path: str | None = None,
+    voice_path: str | None = None,
     remove_silence: bool = False,
     music_volume: float = 0.25,
     allowed_root: str = ".",
-    log_path: Optional[str] = None,
+    log_path: str | None = None,
 ) -> dict[str, Any]:
     """Executa operações seguras e tipadas de FFprobe/FFmpeg (inspeção, limpeza e ducking)."""
     if action == "inspect":
