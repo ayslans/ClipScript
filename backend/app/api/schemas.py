@@ -6,6 +6,7 @@ from pydantic import AfterValidator, BaseModel
 
 from app.agent.tools.download import validate_video_url
 from app.services.job_queue import Job
+from app.services.week_scripts import WeekScript
 
 
 class NewJob(BaseModel):
@@ -19,3 +20,13 @@ class JobDetail(Job):
 class Voice(BaseModel):
     ready: bool
     notes: list[dict[str, Any]] = []
+
+
+class Week(BaseModel):
+    scripts: list[WeekScript] = []
+    required: int = 0
+    problem: str | None = None
+
+
+class WeekChoice(BaseModel):
+    keys: list[str]

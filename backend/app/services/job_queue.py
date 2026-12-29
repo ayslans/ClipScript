@@ -5,21 +5,34 @@ import os
 import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel
 
 from app.agent.runner import run_job
+from app.agent.tools.voice import has_voice
 from app.core.errors import UserError
+from app.services.drive_folder import clear_week, save_week_video
+from app.services.week_scripts import WeekScript
 
 logger = logging.getLogger("uvicorn.error")
 
 
+class FolderCopy(BaseModel):
+    saved_at: datetime | None = None
+    error: str | None = None
+
+
 class Job(BaseModel):
     id: str
-    url: str
+    url: str | None = None
+    # Só nos vídeos da semana: a leva, o número de 0 a 6 e a cópia na pasta do Drive.
+    title: str | None = None
+    batch: str | None = None
+    slot: int | None = None
+    folder: FolderCopy | None = None
     status: Literal["queued", "running", "completed", "failed"] = "queued"
     step: str | None = None
     error: str | None = None
@@ -33,7 +46,8 @@ class JobQueue:
         self.root = root
         self.jobs_dir = root / "jobs"
         self.voice_dir = root / "voices" / "default"
-        self._lock = threading.Lock()
+        # Reentrante: também impede que um vídeo antigo seja copiado depois de a pasta ser limpa.
+        self._lock = threading.RLock()
         # Um job por vez: cada um usa cerca de 3 GB de memória.
         self._executor = ThreadPoolExecutor(max_workers=1)
 
@@ -53,17 +67,95 @@ class JobQueue:
                     return job
             job = Job(id=uuid.uuid4().hex[:8], url=url, created_at=datetime.now(UTC))
             self._save(job)
-        self._executor.submit(self._execute, job.model_copy())
+            self._start(job)
         return job
 
-    def fail_interrupted(self) -> None:
-        for job in self.list_jobs():
+    def missing_setup(self) -> str | None:
+        if not has_voice(self.voice_dir):
+            return "Crie antes o perfil de voz com --criar-voz."
+        return None if os.getenv("OPENAI_API_KEY") else "Defina OPENAI_API_KEY no .env do servidor."
+
+    def current_week(self) -> dict[int, Job]:
+        """O job mais recente de cada número, só da última leva."""
+        weekly = [job for job in self.list_jobs() if job.batch]
+        return {job.slot: job for job in reversed(weekly) if job.batch == weekly[0].batch}
+
+    def submit_week(self, scripts: list[WeekScript]) -> list[Job]:
+        with self._lock:
+            if any(job.status in ("queued", "running") for job in self.current_week().values()):
+                raise UserError("Os vídeos da semana ainda estão sendo criados.")
+            clear_week()
+            batch, now = uuid.uuid4().hex, datetime.now(UTC)
+            jobs = [
+                self._create_weekly(script.title, script.text, batch, slot, now + timedelta(microseconds=slot))
+                for slot, script in enumerate(scripts)
+            ]
+            for job in jobs:
+                self._start(job)
+        return jobs
+
+    def retry_slot(self, slot: int) -> Job:
+        with self._lock:
+            job = self.current_week().get(slot)
+            if not job:
+                raise UserError("Não há vídeo da semana com este número.")
             if job.status in ("queued", "running"):
+                return job
+            if job.status == "completed":
+                raise UserError("Este vídeo já está pronto.")
+            text = self._script_path(job).read_text(encoding="utf-8")
+            again = self._create_weekly(job.title, text, job.batch, slot, datetime.now(UTC))
+            self._start(again)
+        return again
+
+    def save_to_folder(self, job_id: str) -> Job:
+        with self._lock:
+            job = next((job for job in self.current_week().values() if job.id == job_id), None)
+            if not job or job.status != "completed":
+                raise UserError("Só os vídeos prontos da semana atual vão para a pasta.")
+            job.folder = self._copy(job)
+            self._save(job)
+        return job
+
+    def save_pending(self) -> None:
+        with self._lock:
+            for job in self.current_week().values():
+                if job.status == "completed" and not (job.folder and job.folder.saved_at):
+                    self.save_to_folder(job.id)
+
+    def resume(self) -> None:
+        """Ao subir: quem estava na fila continua; quem estava em criação falha, para não repetir uma queda."""
+        for job in reversed(self.list_jobs()):
+            if job.status == "running":
                 error = "O servidor foi interrompido. Tente de novo."
                 self._save(job.model_copy(update={"status": "failed", "error": error}))
+            elif job.status == "queued":
+                self._start(job)
+        self.save_pending()
 
-    def shutdown(self) -> None:
-        self._executor.shutdown(wait=False, cancel_futures=True)
+    def shutdown(self, wait: bool = False) -> None:
+        self._executor.shutdown(wait=wait, cancel_futures=True)
+
+    def _script_path(self, job: Job) -> Path:
+        return self.jobs_dir / job.id / "intermediate" / "roteiro.txt"
+
+    def _create_weekly(self, title: str, text: str, batch: str, slot: int, created_at: datetime) -> Job:
+        job = Job(id=uuid.uuid4().hex[:8], title=title, batch=batch, slot=slot, created_at=created_at)
+        path = self._script_path(job)
+        path.parent.mkdir(parents=True)
+        path.write_text(text, encoding="utf-8")
+        self._save(job)
+        return job
+
+    def _start(self, job: Job) -> None:
+        self._executor.submit(self._execute, job.model_copy())
+
+    def _copy(self, job: Job) -> FolderCopy:
+        try:
+            save_week_video(self.jobs_dir / job.id / "output" / "output_final.mp4", job.slot)
+        except UserError as error:
+            return FolderCopy(error=str(error))
+        return FolderCopy(saved_at=datetime.now(UTC))
 
     def _save(self, job: Job) -> None:
         path = self.jobs_dir / job.id / "job.json"
@@ -81,7 +173,7 @@ class JobQueue:
         job.status = "running"
         self._save(job)
         try:
-            run_job(self.root, job.id, job.url, self.voice_dir, on_step)
+            run_job(self.root, job.id, job.url or str(self._script_path(job)), self.voice_dir, on_step)
         except UserError as error:
             job.status, job.error = "failed", str(error)
         except Exception:
@@ -89,4 +181,9 @@ class JobQueue:
             job.status, job.error = "failed", "Erro interno. O detalhe está no log do servidor."
         else:
             job.status, job.step = "completed", None
-        self._save(job)
+        with self._lock:
+            if job.batch and job.status == "completed":
+                job.folder = self._copy(job)
+            self._save(job)
+        if not (job.folder and job.folder.error):
+            self.save_pending()

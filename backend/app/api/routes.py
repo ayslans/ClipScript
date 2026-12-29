@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import os
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -9,8 +8,11 @@ from fastapi import Path as PathParam
 from fastapi.responses import FileResponse
 
 from app.agent.tools.voice import has_voice
-from app.api.schemas import JobDetail, NewJob, Voice
+from app.api.schemas import JobDetail, NewJob, Voice, Week, WeekChoice
+from app.core.errors import UserError
+from app.services.drive_folder import WEEK_SIZE, read_week_file
 from app.services.job_queue import Job, JobQueue
+from app.services.week_scripts import read_scripts
 
 
 def get_queue(request: Request) -> JobQueue:
@@ -43,11 +45,43 @@ def get_voice(queue: Queue) -> Voice:
 
 @router.post("/jobs", status_code=202)
 def create_job(new_job: NewJob, queue: Queue) -> Job:
-    if not has_voice(queue.voice_dir):
-        raise HTTPException(409, "Crie antes o perfil de voz com --criar-voz.")
-    if not os.getenv("OPENAI_API_KEY"):
-        raise HTTPException(409, "Defina OPENAI_API_KEY no .env do servidor.")
+    if problem := queue.missing_setup():
+        raise HTTPException(409, problem)
     return queue.submit(new_job.url)
+
+
+@router.get("/week")
+def get_week() -> Week:
+    try:
+        scripts = read_scripts(read_week_file())
+    except UserError as error:
+        return Week(problem=str(error))
+    if not scripts:
+        return Week(problem='Nenhum roteiro encontrado. Comece cada um com uma linha "1) Título".')
+    return Week(scripts=scripts, required=min(WEEK_SIZE, sum(not script.problem for script in scripts)))
+
+
+@router.post("/week", status_code=202)
+def create_week(choice: WeekChoice, queue: Queue) -> list[Job]:
+    if problem := queue.missing_setup():
+        raise HTTPException(409, problem)
+    week = get_week()
+    if week.problem:
+        raise HTTPException(409, week.problem)
+    by_key = {script.key: script for script in week.scripts}
+    if not by_key.keys() >= set(choice.keys):
+        raise HTTPException(409, "O arquivo mudou. Confira os roteiros de novo.")
+    chosen = [by_key[key] for key in dict.fromkeys(choice.keys)]
+    if not chosen or len(choice.keys) != len(chosen) or len(chosen) != week.required or any(s.problem for s in chosen):
+        raise HTTPException(422, f"Escolha {week.required} roteiros diferentes, sem pendências.")
+    return queue.submit_week(chosen)
+
+
+@router.put("/week/{slot}", status_code=202)
+def retry_week_video(slot: Annotated[int, PathParam(ge=0, lt=WEEK_SIZE)], queue: Queue) -> Job:
+    if problem := queue.missing_setup():
+        raise HTTPException(409, problem)
+    return queue.retry_slot(slot)
 
 
 @router.get("/jobs")
@@ -71,3 +105,8 @@ def get_video(job: FoundJob, queue: Queue, download: bool = False) -> FileRespon
         filename=f"clipscript-{job.id}.mp4",
         content_disposition_type="attachment" if download else "inline",
     )
+
+
+@router.put("/jobs/{job_id}/folder")
+def save_to_folder(job: FoundJob, queue: Queue) -> Job:
+    return queue.save_to_folder(job.id)

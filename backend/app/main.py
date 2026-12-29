@@ -4,11 +4,13 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from app.api.routes import router
 from app.core.config import ROOT
+from app.core.errors import UserError
 from app.services.job_queue import JobQueue
 
 
@@ -17,7 +19,7 @@ def create_app(root: Path = ROOT) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
-        queue.fail_interrupted()
+        queue.resume()
         yield
         queue.shutdown()
 
@@ -25,6 +27,11 @@ def create_app(root: Path = ROOT) -> FastAPI:
     app.state.queue = queue
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "api"])
     app.include_router(router)
+
+    @app.exception_handler(UserError)
+    async def show_user_error(_: Request, error: UserError) -> JSONResponse:
+        return JSONResponse({"detail": str(error)}, status_code=409)
+
     return app
 
 
