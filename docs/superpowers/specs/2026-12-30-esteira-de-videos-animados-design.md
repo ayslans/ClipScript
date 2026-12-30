@@ -77,7 +77,7 @@ SEMANANEWROTEIROCOMPLETO.md chega à pasta
 
 16. Vertical, 1080x1920, 30 quadros por segundo. Cores: roxo `#7C5CFF`, laranja `#FF6C37`, azul `#2F6BFF`, contorno `#14123A`, destaque `#FFD23F`. Fonte Inter 900.
 17. A primeira coleção tem 12 cenas: as quatro da amostra (dúvida, tempo, agente trabalhando e decisão) e oito novas (tarefas acumuladas, vários robôs confusos, antes e depois, três passos, planejamento, gargalo, reunião da equipe e conversa na DM).
-18. Para cada trecho, a IA escolhe a cena, o título, os textos curtos, a cor, as pessoas e a palavra em que a cena começa. Ela nunca escreve código, posição ou tempo de animação.
+18. O código divide a fala em trechos, de preferência no fim das frases. Para cada trecho, a IA escolhe a cena, o título, os textos curtos, a cor e as pessoas. Ela nunca escreve código, posição ou tempo de animação.
 19. Cada cena dura de 2,5 a 6 s. A mesma cena não aparece duas vezes seguidas. A última é sempre a conversa na DM.
 20. Títulos e textos só usam o que está na fala. O código reduz a letra até caber e recusa texto longo demais.
 21. Escolha inválida da IA é pedida de novo uma vez, com o erro. Depois disso, o vídeo falha com o motivo, sem trocar de estilo.
