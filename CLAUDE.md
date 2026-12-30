@@ -106,7 +106,7 @@ A IA só escolhe: emoção, clima, desenho, cor, pessoas e textos curtos. Posiç
 
 `write_composition` devolve os mesmos `Motion` que o `motion.js` executa, e `mix_sound_impl` os usa para pôr cada efeito no tempo. Tipo de movimento novo exige entrada em `SOUNDS` ou `SILENT`. Desenho novo entra em `LAYOUTS` e aparece na folha: `python -m app.agent.drawings.sheet saida.png`.
 
-`narrate` fala frase por frase: gerar o roteiro inteiro de uma vez pulava trechos. Cada frase é transcrita e refeita até `NARRATION_TAKES` vezes; vale a primeira com semelhança `GOOD_TAKE` ou, no fim, a melhor acima de `ACCEPTABLE_TAKE`. Depois, a mediana do tom não pode se afastar mais de `MAX_PITCH_SHIFT` semitons da partitura da voz.
+`spoken_form` escreve siglas e maiúsculas como a voz sabe ler (`SPOKEN_ACRONYMS`); a legenda segue o roteiro. `narrate` fala frase por frase: gerar o roteiro inteiro de uma vez pulava trechos. Cada frase é transcrita e refeita até `NARRATION_TAKES` vezes; vale a primeira com semelhança `GOOD_TAKE` ou, no fim, a melhor acima de `ACCEPTABLE_TAKE`. Depois, a mediana do tom não pode se afastar mais de `MAX_PITCH_SHIFT` semitons da partitura da voz.
 
 Com um roteiro da semana, a entrada de `run_job` é um `.txt`: `route_input` começa em `prepare_speech`, sem transcrição nem `write_script`. Texto pronto é falado como está. Se o Desenvolvimento for uma orientação de produção, o LLM o transforma em `fala.txt`, sem mexer no Gancho nem no CTA, e a página avisa (`rewritten`):
 

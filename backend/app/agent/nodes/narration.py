@@ -18,7 +18,10 @@ from app.agent.tools.whisper import transcribe_audio
 from app.core.errors import UserError
 
 NARRATION_TAKES = 5  # por frase
-GOOD_TAKE, ACCEPTABLE_TAKE = 0.9, 0.75  # semelhança entre o roteiro e a fala
+ACCEPTABLE_TAKE = 0.75  # semelhança mínima entre o roteiro e a fala
+# shortcut: só as siglas medidas com a voz; "CRM" e "PDF" saem embolados de qualquer forma, acrescente ao achar a grafia.
+SPOKEN_ACRONYMS = {"DM": "dê eme", "IA": "iá"}
+HEARD_AS = {"dame": "dm"}  # como o Whisper escreve "dê eme"
 MIN_WORDS, MAX_WORDS = 70, 110  # do vídeo inteiro, quando a IA escreve parte da fala
 MAX_PITCH_SHIFT = 5  # semitons; narração boa medida a 2,2 da voz gravada
 
@@ -112,8 +115,25 @@ def split_sentences(text: str) -> list[str]:
     return sentences
 
 
+def spoken_form(sentence: str) -> str:
+    """Texto só para a voz, que embola siglas e palavras em maiúsculas; a legenda segue o roteiro."""
+    spoken = re.sub(r"\b[A-ZÀ-Ý]{4,}\b", lambda match: match[0].lower(), sentence)
+    return re.sub(rf"\b({'|'.join(SPOKEN_ACRONYMS)})\b", lambda match: SPOKEN_ACRONYMS[match[0]], spoken)
+
+
+def _missed_words(script: list[str], heard: list[str]) -> int:
+    """Quantas palavras de destaque do roteiro (DM ou em maiúsculas) não foram ouvidas."""
+    matcher = _match_words(script, heard)
+    matched = {block.a + offset for block in matcher.get_matching_blocks() for offset in range(block.size)}
+    return sum(
+        bool(re.fullmatch(r"DM|[A-ZÀ-Ý]{4,}", re.sub(r"\W", "", word))) and index not in matched
+        for index, word in enumerate(script)
+    )
+
+
 def _match_words(script: list[str], heard: list[str]) -> difflib.SequenceMatcher:
     expected, actual = ([re.sub(r"\W", "", word).casefold() for word in words] for words in (script, heard))
+    actual = [HEARD_AS.get(word, word) for word in actual]
     return difflib.SequenceMatcher(None, expected, actual, autojunk=False)
 
 
@@ -150,9 +170,9 @@ def spell_as_script(script: list[str], heard: list[dict[str, Any]]) -> list[dict
 def _narrate_sentence(state: PipelineState, sentence: str, folder: Path) -> tuple[str, list[dict[str, Any]]]:
     """Repete a frase até sair fiel ao texto; devolve o áudio e as palavras da melhor tomada."""
     root, script = state["root_dir"], sentence.split()
-    best: tuple[float, str, list[dict[str, Any]]] = (0.0, "", [])
+    best: tuple[tuple[int, float], str, list[dict[str, Any]]] = ((-len(script), 0.0), "", [])
     for take in range(NARRATION_TAKES):
-        wav = narrate_impl(sentence, state["voice_dir"], str(folder / f"{take}.wav"), root)
+        wav = narrate_impl(spoken_form(sentence), state["voice_dir"], str(folder / f"{take}.wav"), root)
         result = transcribe_audio.invoke(
             {
                 "audio_path": wav,
@@ -162,13 +182,16 @@ def _narrate_sentence(state: PipelineState, sentence: str, folder: Path) -> tupl
             }
         )
         words = _transcript_words(result["transcript"])
-        similarity = text_similarity(script, [word["word"] for word in words])
-        if similarity > best[0]:
-            best = (similarity, wav, words)
-        if similarity >= GOOD_TAKE:
+        heard = [word["word"] for word in words]
+        similarity = text_similarity(script, heard)
+        # Uma tomada recusada nunca vence uma aceitável por ter a sigla.
+        missed = _missed_words(script, heard) if similarity >= ACCEPTABLE_TAKE else len(script)
+        if (-missed, similarity) > best[0]:
+            best = ((-missed, similarity), wav, words)
+        if similarity == 1:
             break
-    similarity, wav, words = best
-    # Nomes próprios que o Whisper não sabe grafar nunca chegam a GOOD_TAKE.
+    (_, similarity), wav, words = best
+    # Nomes próprios que o Whisper não sabe grafar nunca chegam a 1.
     if similarity < ACCEPTABLE_TAKE:
         raise UserError(f"A narração falhou após {NARRATION_TAKES} tentativas nesta frase: {sentence}")
     return wav, spell_as_script(script, words)

@@ -185,7 +185,7 @@ SCRIPT = "Grave a sua voz, conte o que pensou e deixe o aplicativo montar o víd
 )
 def test_text_matches(heard, expected):
     similarity = narration.text_similarity(SCRIPT.split(), heard.split())
-    assert (similarity >= narration.GOOD_TAKE) is expected
+    assert (similarity >= 0.9) is expected
 
 
 def narrate_state(tmp_path):
@@ -567,3 +567,45 @@ def test_mood_comes_from_the_catalog(monkeypatch, tmp_path):
 
     fake_answers(monkeypatch, sound, unknown, unknown)
     assert sound.direct_sound_node(state)["mood"] == ""
+
+
+@pytest.mark.parametrize(
+    ("written", "spoken"),
+    [
+        ("Chama na DM: primeira conversa.", "Chama na dê eme: primeira conversa."),
+        ("A IA responde.", "A iá responde."),
+        ("Comenta FERIADO aqui.", "Comenta feriado aqui."),
+        ("Mande pelo WhatsApp ou CRM.", "Mande pelo WhatsApp ou CRM."),
+    ],
+)
+def test_spoken_form(written, spoken):
+    assert narration.spoken_form(written) == spoken
+
+
+def narrate_takes(monkeypatch, tmp_path, sentence, *heard):
+    said = []
+    monkeypatch.setattr(narration, "narrate_impl", lambda text, voice, out, root: (said.append(text), out)[1])
+    texts = iter(heard)
+
+    class Transcriber:
+        def invoke(self, args):
+            words = [{"word": word, "start": i, "end": i + 1} for i, word in enumerate(next(texts).split())]
+            return {"transcript": {"segments": [{"words": words}]}}
+
+    monkeypatch.setattr(narration, "transcribe_audio", Transcriber())
+    wav, words = narration._narrate_sentence({"root_dir": str(tmp_path), "voice_dir": ""}, sentence, tmp_path)
+    return said, Path(wav).stem, " ".join(word["word"] for word in words)
+
+
+def test_take_with_the_acronym_wins(monkeypatch, tmp_path):
+    sentence = "Quer saber mais sobre isso tudo hoje? Então chama na DM agora."
+    wrong = "Quer saber mais sobre isso tudo hoje? Então chama na dona agora."
+    right = "Quer saber mas sobre isto tudo hoje? Então chama na DAME agora."
+    said, take, caption = narrate_takes(monkeypatch, tmp_path, sentence, wrong, right, wrong, wrong, wrong)
+    assert "dê eme" in said[0] and take == "1" and caption == sentence
+
+
+def test_a_perfect_take_ends_the_search(monkeypatch, tmp_path):
+    sentence = "Um dois três quatro cinco seis sete oito nove dez."
+    said, take, _ = narrate_takes(monkeypatch, tmp_path, sentence, sentence.replace("dez", "deus"), sentence)
+    assert len(said) == 2 and take == "1"

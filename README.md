@@ -158,7 +158,7 @@ A página e a API ficam acessíveis apenas no seu computador. A página abre sem
 2. Na página, leia o texto de cada roteiro e marque sete. A ordem da escolha define o número de cada vídeo.
 3. Clique em "Gerar 7 vídeos". Eles são criados um por vez e salvos na pasta como `SEMANANEW0.mp4` a `SEMANANEW6.mp4`.
 
-Texto pronto é falado como está, sem os rótulos, links, emojis e trechos entre colchetes. Se o Desenvolvimento for uma orientação de produção, como "mostre três exemplos", a IA o transforma em fala, sem mudar o Gancho nem o CTA, e a página avisa para você conferir. Cada roteiro pode ter até 300 palavras. Um número que a voz possa ler errado, como "24/7" ou "R$ 2 milhões", precisa ser escrito por extenso.
+Texto pronto é falado como está, sem os rótulos, links, emojis e trechos entre colchetes. Se o Desenvolvimento for uma orientação de produção, como "mostre três exemplos", a IA o transforma em fala, sem mudar o Gancho nem o CTA, e a página avisa para você conferir. Cada roteiro pode ter até 300 palavras. Um número que a voz possa ler errado, como "24/7" ou "R$ 2 milhões", precisa ser escrito por extenso. A voz lê bem "DM" e "IA"; evite outras siglas, como "CRM" e "PDF".
 
 Ao gerar uma nova semana, os vídeos anteriores vão para a pasta `SEMANA-ANTERIOR`, que guarda só a última semana. Um vídeo que falha é refeito uma vez, sozinho. Se a pasta estiver indisponível, o vídeo fica guardado e é salvo depois, sem nova geração.
 
