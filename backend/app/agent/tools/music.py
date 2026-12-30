@@ -77,7 +77,7 @@ def _get(client: httpx.Client, url: str, **request: Any) -> bytes:
 def _parse_track(item: Any) -> Track | None:
     try:
         moods = tuple(mood for mood in item["moods"] if isinstance(mood, str) and len(mood) <= 40)
-        track = Track(item["id"], moods, float(item["duration"]), item["urls"]["preview_download"])
+        track = Track(item["id"], moods, float(item["duration"]), str(item["urls"]["preview_download"]))
         is_usable = re.fullmatch(r"[A-Za-z0-9_-]+", track.id) and not item.get("is_premium")
         return track if is_usable else None
     except (KeyError, TypeError, ValueError, AttributeError):
@@ -117,14 +117,16 @@ def load_catalog_impl(cache_dir: str, now: float) -> list[Track]:
 def pick_track(catalog: list[Track], mood: str, seconds: float, recent: list[str]) -> Track | None:
     """Uma faixa do clima que cubra o vídeo; `recent` vai da usada há mais tempo à última."""
     long_enough = [track for track in catalog if track.duration >= seconds]
-    fitting = [track for track in long_enough if mood in track.moods] or long_enough
+    # O clima cede antes da variedade.
+    fresh = [track for track in long_enough if track.id not in recent[-KEPT_TRACKS:]] or long_enough
+    fitting = [track for track in fresh if mood in track.moods] or fresh
     return min(fitting, key=lambda track: recent.index(track.id) if track.id in recent else -1, default=None)
 
 
 def _download(track: Track, target: Path) -> bool:
-    url = urlsplit(track.url)
     part = target.with_suffix(".part")
     try:
+        url = urlsplit(track.url)
         if url.scheme != "https" or url.netloc != FILE_HOST:
             raise ValueError("endereço fora do Coverr")
         with httpx.Client(timeout=TIMEOUT, follow_redirects=False) as client:
@@ -134,7 +136,7 @@ def _download(track: Track, target: Path) -> bool:
             raise ValueError("arquivo sem áudio")
         os.replace(part, target)
         return True
-    except (httpx.HTTPError, ValueError, RuntimeError, OSError) as error:
+    except (httpx.HTTPError, httpx.InvalidURL, ValueError, RuntimeError, OSError) as error:
         logger.warning("Música do Coverr descartada: %s", describe_error(error))
         return False
     finally:

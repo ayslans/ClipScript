@@ -9,6 +9,7 @@ from helpers import scene_choice as choice
 from app.agent import schemas
 from app.agent.drawings.layouts import LAYOUTS
 from app.agent.nodes import animation
+from app.agent.tools import hyperframes
 from app.agent.tools.ffmpeg import inspect_media_impl
 from app.core.errors import UserError
 
@@ -193,3 +194,11 @@ def test_music_writes_the_credit(monkeypatch, tmp_path, ready, has_music):
     credit, warning = (tmp_path / "output" / name for name in ("creditos.txt", "sem_musica.txt"))
     assert (credit.is_file(), warning.is_file()) == (has_music, not has_music)
     assert not has_music or credit.read_text(encoding="utf-8") == "Videos by Coverr (coverr.co)"
+
+
+def test_validation_without_a_folder_takes_no_pictures(monkeypatch, tmp_path):
+    ran = []
+    done = subprocess.CompletedProcess([], 0, "", "")
+    monkeypatch.setattr(hyperframes, "_run_hf", lambda sub, *args, **kw: (ran.append(sub), done)[1])
+    report = hyperframes.validate_project_impl(str(tmp_path), None, [1.0], str(tmp_path), only_samples=True)
+    assert report["ok"] and ran == ["lint", "check"]

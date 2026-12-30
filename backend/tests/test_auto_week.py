@@ -4,11 +4,11 @@ import threading
 from datetime import UTC, datetime, timedelta
 
 import pytest
-from app.services.auto_week import AutoWeek
 from helpers import NAMES, fake_run, settle, write_week
 
 from app.core.errors import UserError
 from app.services import auto_week
+from app.services.auto_week import AutoWeek
 from app.services.drive_folder import WEEK_FILE
 
 WEDNESDAY = datetime(2026, 12, 30, 12, tzinfo=UTC)
@@ -177,3 +177,33 @@ def test_thread_runs_and_stops(client, auto, monkeypatch):
     auto.stop()
     auto._thread.join(2)
     assert not auto._thread.is_alive()
+
+
+def test_old_content_never_comes_back(client, auto, folder):
+    for index, names in enumerate((["um"], ["dois"], ["um"])):
+        write_week(folder, names)
+        ticks(auto, WEDNESDAY + timedelta(days=7 * index))
+        settle(client)
+    assert titles(client) == ["Roteiro um", "Roteiro dois"]
+
+
+def test_tick_saves_what_missed_the_folder(client, auto, monkeypatch):
+    saved = []
+    monkeypatch.setattr(client.app.state.queue, "save_pending", lambda: saved.append(1))
+    auto.tick(WEDNESDAY)
+    assert saved == [1]
+
+
+def test_record_and_jobs_change_together(client, auto, folder):
+    """Enquanto a página grava registro e jobs, a vigia espera, e vice-versa."""
+    auto.tick(WEDNESDAY)
+    queue = client.app.state.queue
+    watcher = threading.Thread(target=auto.tick, args=(WEDNESDAY,))
+    with queue.lock:
+        watcher.start()
+        watcher.join(0.3)
+        assert watcher.is_alive() and not (queue.jobs_dir / "semana.json").exists()
+        content = (folder / WEEK_FILE).read_text(encoding="utf-8")
+        auto_week.submit_recorded(queue, auto_week.read_scripts(content)[:7], content, WEDNESDAY)
+    watcher.join(5)
+    assert len(settle(client)) == 7

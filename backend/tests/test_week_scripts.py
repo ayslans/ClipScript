@@ -128,3 +128,41 @@ def test_parts_follow_the_labels(labels):
 def test_script_without_the_three_labels_has_no_parts(content):
     [script] = read_scripts(content)
     assert script.parts is None and script.text and "Gancho" not in script.text
+
+
+@pytest.mark.parametrize(
+    "labels",
+    [
+        ("### Gancho\n", "### Desenvolvimento\n", "### CTA\n"),
+        ("Gancho - ", "Desenvolvimento - ", "CTA final: "),
+        ("> Gancho: ", "🎯 Desenvolvimento: ", "Chamada para ação: "),
+        ("**Gancho (0-3s):** ", "**Desenvolvimento:** ", "**CTA:** "),
+    ],
+)
+def test_other_ways_to_write_the_labels(labels):
+    texts = ("Oi.", "Mostre a mesa.", "Vem.")
+    [script] = read_scripts("1) A\n" + "\n".join(map("".join, zip(labels, texts, strict=True))))
+    assert script.problem is None and script.text == "Oi. Mostre a mesa. Vem."
+    assert (script.parts.hook, script.parts.development, script.parts.cta) == texts
+
+
+@pytest.mark.parametrize("cta", ["CTA de fechamento: Vem.", "Vem."])
+def test_incomplete_labels_are_not_narrated(cta):
+    [script] = read_scripts(f"1) A\nGancho: Oi.\nDesenvolvimento: Mostre a mesa.\n{cta}")
+    assert "Gancho:, Desenvolvimento: e CTA:" in script.problem
+
+
+def test_label_words_inside_the_speech_are_fine():
+    [script] = read_scripts("1) A\nDesenvolvimento pessoal começa cedo.\nO gancho: uma boa pergunta.")
+    assert script.problem is None and script.parts is None
+
+
+@pytest.mark.parametrize(
+    ("written", "spoken"),
+    [
+        ("Escolha a opção A - rápida", "Escolha a opção A, rápida."),
+        ("O bom gancho: uma pergunta", "O bom gancho: uma pergunta."),
+    ],
+)
+def test_marks_in_the_middle_of_a_line_stay(written, spoken):
+    assert speech_text(written) == spoken

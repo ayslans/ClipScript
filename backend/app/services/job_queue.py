@@ -4,6 +4,7 @@ import json
 import logging
 import os
 import threading
+import traceback
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
@@ -59,7 +60,7 @@ class JobQueue:
         self.jobs_dir = root / "jobs"
         self.voice_dir = root / "voices" / "default"
         # Reentrante: também impede que um vídeo antigo seja copiado depois de a pasta ser limpa.
-        self._lock = threading.RLock()
+        self.lock = threading.RLock()
         # Um job por vez: cada um usa cerca de 3 GB de memória.
         self._executor = ThreadPoolExecutor(max_workers=1)
 
@@ -72,7 +73,7 @@ class JobQueue:
         return Job.model_validate_json(path.read_text(encoding="utf-8")) if path.is_file() else None
 
     def submit(self, url: str) -> Job:
-        with self._lock:
+        with self.lock:
             # Reenviar um link em andamento não pode gerar outra cobrança.
             for job in self.list_jobs():
                 if job.url == url and job.status in ("queued", "running"):
@@ -95,9 +96,14 @@ class JobQueue:
         return {job.slot: job for job in reversed(weekly) if job.batch == weekly[0].batch}
 
     def submit_week(self, scripts: list[WeekScript]) -> list[Job]:
-        with self._lock:
+        with self.lock:
             if any(job.status in ("queued", "running") for job in self.current_week().values()):
                 raise UserError("Os vídeos da semana ainda estão sendo criados.")
+            # Um vídeo pronto que não chegou à pasta ficaria fora dela e da semana anterior.
+            self.save_pending()
+            for job in self.current_week().values():
+                if job.folder and job.folder.error and self._video_path(job).is_file():
+                    raise UserError(job.folder.error)
             archive_week()
             for old in self.current_week().values():
                 if old.folder:
@@ -114,7 +120,7 @@ class JobQueue:
     def retry_weekly(self, failed: Job) -> Job:
         if not failed.batch:
             raise UserError("Só os vídeos da semana são refeitos assim.")
-        with self._lock:
+        with self.lock:
             job = self.current_week().get(failed.slot)
             if not job or job.batch != failed.batch:
                 raise UserError("Este vídeo é de uma semana anterior e não pode mais ser refeito.")
@@ -144,7 +150,7 @@ class JobQueue:
             logger.warning("Job %s ficou sem nova tentativa: %s", failed.id, error)
 
     def save_to_folder(self, job_id: str) -> Job:
-        with self._lock:
+        with self.lock:
             job = next((job for job in self.current_week().values() if job.id == job_id), None)
             if not job or job.status != "completed":
                 raise UserError("Só os vídeos prontos da semana atual vão para a pasta.")
@@ -153,7 +159,7 @@ class JobQueue:
         return job
 
     def save_pending(self) -> None:
-        with self._lock:
+        with self.lock:
             for job in self.current_week().values():
                 if job.status == "completed" and not (job.folder and job.folder.saved_at):
                     self.save_to_folder(job.id)
@@ -173,6 +179,9 @@ class JobQueue:
     def shutdown(self, wait: bool = False) -> None:
         self._executor.shutdown(wait=wait, cancel_futures=True)
 
+    def _video_path(self, job: Job) -> Path:
+        return self.jobs_dir / job.id / "output" / "output_final.mp4"
+
     def _script_path(self, job: Job) -> Path:
         return self.jobs_dir / job.id / "intermediate" / "roteiro.txt"
 
@@ -187,7 +196,7 @@ class JobQueue:
 
     def _copy(self, job: Job) -> FolderCopy:
         try:
-            save_week_video(self.jobs_dir / job.id / "output" / "output_final.mp4", job.slot)
+            save_week_video(self._video_path(job), job.slot)
         except UserError as error:
             return FolderCopy(error=str(error))
         return FolderCopy(saved_at=datetime.now(UTC))
@@ -211,12 +220,14 @@ class JobQueue:
             run_job(self.root, job.id, job.url or str(self._script_path(job)), self.voice_dir, on_step)
         except UserError as error:
             job.status, job.error = "failed", str(error)
-        except Exception:
-            logger.exception("Job %s falhou na etapa %s", job.id, job.step)
+        except Exception as error:  # noqa: BLE001 - a fila precisa continuar
+            # Sem a mensagem, que pode trazer trechos do roteiro; o detalhe das ferramentas fica no pipeline.log.
+            where = "".join(traceback.format_tb(error.__traceback__))
+            logger.error("Job %s falhou na etapa %s: %s\n%s", job.id, job.step, type(error).__name__, where)
             job.status, job.error = "failed", "Erro interno. O detalhe está no log do servidor."
         else:
             job.status, job.step = "completed", None
-        with self._lock:
+        with self.lock:
             if job.batch and job.status == "completed":
                 job.folder = self._copy(job)
             self._save(job)

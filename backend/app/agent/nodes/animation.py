@@ -167,9 +167,7 @@ def animate_node(state: PipelineState) -> dict[str, Any]:
     scenes = read_scenes(state["animation_path"])
     motions = write_composition(scenes, _transcript_words(transcript), duration, Path(state["scenes_dir"]))
     samples = [start + (end - start) * SETTLED for start, end, _ in scenes]
-    report = validate_project_impl(
-        state["scenes_dir"], str(intermediate / "quadros"), samples, root, log_path, only_samples=True
-    )
+    report = validate_project_impl(state["scenes_dir"], None, samples, root, log_path, only_samples=True)
     if not report["ok"]:  # o detalhe já está no pipeline.log
         raise UserError("O desenho das cenas não passou na verificação. Tente de novo.")
     raw_mp4 = str(output / "render_raw.mp4")

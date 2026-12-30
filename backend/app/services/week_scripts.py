@@ -16,8 +16,14 @@ MAX_WORDS = 300
 
 HEADING = re.compile(r"(\d+)\)\s+(.+)")
 NOT_SPOKEN = re.compile(r"\s*[🔗📊💡]|.*https?://")
-BULLET = re.compile(r"\s*(?:[-•]|\d+[.)])\s+")
-LABEL = re.compile(r"\s*(gancho|desenvolvimento|cta)\s*(?:\([^)]*\))?\s*:\s*", re.IGNORECASE)
+BULLET = re.compile(r"^\s*(?:[-•]|\d+[.)])\s+")
+# "Gancho:", "Gancho (0-3s):", "Gancho - " ou só "Gancho" na linha, mesmo depois de emoji ou ">".
+LABEL = re.compile(
+    r"^\W*(gancho|desenvolvimento|cta(?:\s+final)?|chamada\s+para\s+(?:a\s+)?ação)\s*(?:\([^)]*\))?\s*(?::\s*|\s[-–—]\s+|$)",
+    re.IGNORECASE,
+)
+# Parece rótulo, mas não um dos aceitos: "CTA de fechamento:".
+NEAR_LABEL = re.compile(r"\W*(?:gancho|desenvolvimento|cta|chamada)\b[^:]{0,30}:", re.IGNORECASE)
 # Aspas simples dentro da palavra ("d'água") ficam.
 QUOTES = re.compile(r"[“”\"«»`*#]|(?<!\w)['‘’]|['‘’](?!\w)")
 NUMBER = re.compile(r"(?<![\w/:.,$-])(?<!\$\s)(R\$\s*)?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?(\s?%)?(?![\w/:-]|[.,]\d)")
@@ -76,7 +82,7 @@ def speech_text(block: str) -> str:
         line = QUOTES.sub("", BULLET.sub("", line, count=1))
         line = re.sub(r"\[[^\]]*\]", " ", LABEL.sub("", line, count=1))
         line = "".join(char for char in line if unicodedata.category(char) != "So" and char not in "\ufe0f\u200d")
-        line = " ".join(re.sub(r"\s+[—–]\s+", ", ", line).split())
+        line = " ".join(re.sub(r"\s+[—–-]\s+", ", ", line).split())
         if re.search(r"\w", line):
             spoken.append(line if line[-1] in ".!?…:;," else f"{line}.")
     return NUMBER.sub(_spell, " ".join(spoken))
@@ -87,7 +93,8 @@ def _speech_parts(block: str, text: str) -> SpeechParts | None:
     for line in _script_lines(block):
         label = LABEL.match(QUOTES.sub("", BULLET.sub("", line, count=1)))
         if label:
-            parts.append((label[1].casefold(), []))
+            name = label[1].casefold()
+            parts.append((name if name in ("gancho", "desenvolvimento") else "cta", []))
         parts[-1][1].append(line)
     if [name for name, _ in parts] != ["", "gancho", "desenvolvimento", "cta"]:
         return None
@@ -95,6 +102,11 @@ def _speech_parts(block: str, text: str) -> SpeechParts | None:
     if before or not all(spoken) or " ".join(spoken) != text:
         return None
     return SpeechParts(hook=spoken[0], development=spoken[1], cta=spoken[2])
+
+
+def _has_label(block: str) -> bool:
+    lines = (QUOTES.sub("", BULLET.sub("", line, count=1)) for line in _script_lines(block))
+    return any(LABEL.match(line) or NEAR_LABEL.match(line) for line in lines)
 
 
 def _problem(text: str) -> str | None:
@@ -126,5 +138,9 @@ def read_scripts(content: str) -> list[WeekScript]:
         text = speech_text(block)
         key = hashlib.sha256(f"{number}\n{title}\n{text}".encode()).hexdigest()[:12]
         parts = _speech_parts(block, text)
-        scripts.append(WeekScript(key=key, title=title, text=text, problem=_problem(text), parts=parts))
+        problem = _problem(text)
+        # Sem as três partes, uma orientação de produção seria lida em voz alta.
+        if not problem and not parts and _has_label(block):
+            problem = "Use os três rótulos, nesta ordem: Gancho:, Desenvolvimento: e CTA:."
+        scripts.append(WeekScript(key=key, title=title, text=text, problem=problem, parts=parts))
     return scripts

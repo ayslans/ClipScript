@@ -98,7 +98,7 @@ Com `--narrar` ou pela API (`voice_dir` no estado), o vídeo de exemplo só forn
                 -> narrate         Pocket TTS e ritmo -> intermediate/narracao.{wav,json} e partitura.json
                 -> direct_sound    LLM -> SoundPlan; curvas e acabamento -> intermediate/voz.wav
                 -> plan_animation  código divide a fala; LLM -> AnimationPlan -> intermediate/cenas.json
-                -> animate         scenes/{index.html,styles.css,main.js} -> lint, check, snapshot -> render mudo
+                -> animate         scenes/{index.html,styles.css,main.js} -> lint, check -> render mudo
                                    -> voz, efeitos e música -> output/output_final.mp4
 ```
 
@@ -117,7 +117,7 @@ Com um roteiro da semana, a entrada de `run_job` é um `.txt`: `route_input` com
 
 Semana: `GET /api/week` lê o arquivo a cada consulta. `POST /api/week` (`{keys}`) recusa chaves que não estão mais no arquivo, move os vídeos anteriores para `SEMANA-ANTERIOR` e cria uma leva (`batch`, `slot`). Vídeo da semana que falha é refeito uma vez, sozinho (`Job.retried`). `PUT /api/jobs/{id}/retry` refaz só o que falhou, se for da semana atual, e `PUT /api/jobs/{id}/folder` repete a cópia. Falha na pasta fica em `Job.folder.error` e nunca muda `status`.
 
-Produção automática: `AutoWeek` lê o arquivo a cada 10 minutos e, com duas leituras iguais, cria uma leva com os sete primeiros roteiros válidos. Uma leva por semana (segunda a domingo, horário de Brasília), e o mesmo conteúdo nunca se repete. O registro é gravado antes dos jobs, e a geração manual também conta.
+Produção automática: `AutoWeek` lê o arquivo a cada 10 minutos e, com duas leituras iguais, cria uma leva com os sete primeiros roteiros válidos. Uma leva por semana (segunda a domingo, horário de Brasília), e o mesmo conteúdo nunca se repete (`used`). Registro e jobs mudam juntos, sob `JobQueue.lock`. O registro é gravado antes dos jobs, e a geração manual também conta.
 
 Acesso: toda rota de `/api`, `/docs` e `/openapi.json` exige JWT, por `Authorization: Bearer` (assinado por `frontend/src/proxy.ts`, 60 s, ou emitido por `POST /token`, 1 h, usado pelo botão Authorize do Swagger) ou pelo cookie de `/login` (1 h). `proxy.ts` só assina pedidos feitos a `localhost` ou `127.0.0.1`.
 

@@ -6,6 +6,7 @@ import threading
 import pytest
 from helpers import NAMES, URL, fake_run, open_client, settle, wait_for, write_week
 
+from app.core.errors import UserError
 from app.services.drive_folder import WEEK_FILE
 
 
@@ -401,3 +402,35 @@ def test_link_job_is_not_retried(client, folder, monkeypatch):
     fake_run(monkeypatch, fail)
     client.post("/api/jobs", json={"url": URL})
     assert [job["status"] for job in settle(client)] == ["failed"]
+
+
+def test_video_left_out_of_the_folder_is_saved_before_the_next_week(client, folder, monkeypatch):
+    fake_run(monkeypatch)
+    write_week(folder, ["um"])
+    monkeypatch.setattr("app.services.drive_folder.save_video", lambda *args: (_ for _ in ()).throw(UserError("fechado")))
+    generate(client, keys_of(client))
+    settle(client)
+    write_week(folder, ["dois"])
+    response = client.post("/api/week", json={"keys": keys_of(client)})
+    assert response.status_code == 409 and len(client.get("/api/jobs").json()) == 1
+    monkeypatch.undo()
+    monkeypatch.setenv("DRIVE_FOLDER", str(folder))
+    monkeypatch.setattr("os.path.ismount", lambda target: True)
+    monkeypatch.setenv("OPENAI_API_KEY", "teste")
+    fake_run(monkeypatch)
+    generate(client, keys_of(client))
+    settle(client)
+    assert archived(folder) == videos(folder) == ["SEMANANEW0.mp4"]
+
+
+def test_script_stays_out_of_the_server_log(client, folder, monkeypatch, caplog):
+    message = "Fala secreta do roteiro"
+
+    def fail(job_dir, on_step):
+        raise ValueError(message)
+
+    fake_run(monkeypatch, fail)
+    write_week(folder, ["um"])
+    generate(client, keys_of(client))
+    settle(client)
+    assert "ValueError" in caplog.text and "secreta" not in caplog.text

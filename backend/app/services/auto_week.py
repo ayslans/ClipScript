@@ -9,6 +9,7 @@ import os
 import threading
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
+from typing import Any
 
 from app.core.errors import UserError
 from app.services.drive_folder import WEEK_SIZE, read_week_file
@@ -38,9 +39,13 @@ def _record_path(jobs_dir: Path) -> Path:
     return jobs_dir / "semana.json"
 
 
-def _last_week(jobs_dir: Path) -> dict[str, str]:
+def _last_week(jobs_dir: Path) -> dict[str, Any]:
     path = _record_path(jobs_dir)
     return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {"week": "", "digest": ""}
+
+
+def _was_used(last: dict[str, Any], content: str) -> bool:
+    return _digest(content) in (last["digest"], *last.get("used", []))
 
 
 def _write_record(jobs_dir: Path, record: str) -> None:
@@ -52,26 +57,29 @@ def _write_record(jobs_dir: Path, record: str) -> None:
 
 
 def record_week(jobs_dir: Path, content: str, now: datetime) -> None:
-    _write_record(jobs_dir, json.dumps({"week": _week(now), "digest": _digest(content)}))
+    last, digest = _last_week(jobs_dir), _digest(content)
+    used = sorted({*last.get("used", []), last["digest"], digest} - {""})
+    _write_record(jobs_dir, json.dumps({"week": _week(now), "digest": digest, "used": used}))
 
 
 def submit_recorded(queue: JobQueue, scripts: list[WeekScript], content: str, now: datetime) -> list[Job]:
     """O registro vem antes dos jobs: uma queda no meio nunca cobra duas vezes."""
     path = _record_path(queue.jobs_dir)
-    before = path.read_text(encoding="utf-8") if path.is_file() else None
-    record_week(queue.jobs_dir, content, now)
-    try:
-        return queue.submit_week(scripts)
-    except UserError:
-        path.unlink() if before is None else _write_record(queue.jobs_dir, before)
-        raise
+    with queue.lock:
+        before = path.read_text(encoding="utf-8") if path.is_file() else None
+        record_week(queue.jobs_dir, content, now)
+        try:
+            return queue.submit_week(scripts)
+        except UserError:
+            path.unlink() if before is None else _write_record(queue.jobs_dir, before)
+            raise
 
 
 def week_notice(jobs_dir: Path, content: str, now: datetime) -> str | None:
     if not is_enabled():
         return None
     last = _last_week(jobs_dir)
-    if last["digest"] == _digest(content):
+    if _was_used(last, content):
         return None
     if last["week"] == _week(now):
         return (
@@ -96,6 +104,7 @@ class AutoWeek:
 
     def tick(self, now: datetime) -> None:
         try:
+            self._queue.save_pending()
             self._produce(now)
         except UserError as error:
             logger.warning("Produção automática aguardando: %s", error)
@@ -113,12 +122,16 @@ class AutoWeek:
         digest = _digest(content)
         # Duas leituras iguais: o Google Drive pode ainda estar trazendo o arquivo.
         is_stable, self._seen = digest == self._seen, digest
-        last = _last_week(self._queue.jobs_dir)
-        if not is_stable or last["digest"] == digest or last["week"] == _week(now):
+        if not is_stable:
             return
-        if problem := self._queue.missing_setup():
-            raise UserError(problem)
-        scripts = [script for script in read_scripts(content) if not script.problem][:WEEK_SIZE]
-        if scripts:
-            submit_recorded(self._queue, scripts, content, now)
-            logger.info("Produção automática: %d vídeos na fila.", len(scripts))
+        # Com a trava, a página não cria outra leva entre a consulta ao registro e a gravação dele.
+        with self._queue.lock:
+            last = _last_week(self._queue.jobs_dir)
+            if _was_used(last, content) or last["week"] == _week(now):
+                return
+            if problem := self._queue.missing_setup():
+                raise UserError(problem)
+            scripts = [script for script in read_scripts(content) if not script.problem][:WEEK_SIZE]
+            if scripts:
+                submit_recorded(self._queue, scripts, content, now)
+                logger.info("Produção automática: %d vídeos na fila.", len(scripts))

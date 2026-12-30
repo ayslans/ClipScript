@@ -63,16 +63,17 @@ def _error_detail(res: subprocess.CompletedProcess[str]) -> str:
 
 def validate_project_impl(
     project_dir: str,
-    snapshots_dir: str,
+    snapshots_dir: str | None,
     sample_times: list[float],
     allowed_root: str = ".",
     log_path: str | None = None,
     only_samples: bool = False,
 ) -> dict[str, Any]:
-    """Com only_samples, o check olha só sample_times: no meio de uma troca de cena, um texto cobre outro."""
+    """Com only_samples, o check olha só sample_times: no meio de uma troca de cena, um texto cobre outro.
+
+    Sem snapshots_dir, confere e não grava imagens.
+    """
     cwd = validate_safe_path(project_dir, allowed_root)
-    snap_dir = validate_safe_path(snapshots_dir, allowed_root)
-    snap_dir.mkdir(parents=True, exist_ok=True)
     log_file = Path(log_path) if log_path else None
 
     errors: list[str] = []
@@ -86,7 +87,11 @@ def validate_project_impl(
 
     if errors:
         return {"ok": False, "errors": "\n".join(errors), "snapshots": []}
+    if not snapshots_dir:
+        return {"ok": True, "errors": "", "snapshots": []}
 
+    snap_dir = validate_safe_path(snapshots_dir, allowed_root)
+    snap_dir.mkdir(parents=True, exist_ok=True)
     # --output é um diretório, que o CLI limpa a cada execução.
     res = _run_hf(
         "snapshot",

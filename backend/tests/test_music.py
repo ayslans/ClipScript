@@ -99,6 +99,8 @@ def test_pick_matches_mood_and_length():
 def test_pick_avoids_the_last_seven():
     catalog = [track(f"t{i}") for i in range(8)]
     assert music.pick_track(catalog, "Happy", 60, [f"t{i}" for i in range(7)]).id == "t7"
+    other = track("outro", ["Sad"])
+    assert music.pick_track([*catalog[:3], other], "Happy", 60, ["t1", "t0", "t2"]) == other
     assert music.pick_track(catalog[:3], "Happy", 60, ["t1", "t0", "t2"]).id == "t1"
 
 
@@ -119,6 +121,9 @@ def test_track_is_downloaded_once(coverr, tmp_path):
         "https://cdn.coverr.co.evil.com/a.mp3",
         "https://cdn.coverr.co@evil.com/a.mp3",
         "https://cdn.coverr.co/redireciona.mp3",
+        "https://[x",
+        "https://cdn.coverr.co/\x00",
+        7,
     ],
 )
 def test_only_https_from_coverr_is_downloaded(coverr, tmp_path, url):
