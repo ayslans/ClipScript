@@ -105,9 +105,11 @@ def _search_coverr(client: httpx.Client, term: str) -> list[Clip]:
 
 
 def _search(client: httpx.Client, term: str) -> Iterator[Clip]:
-    """Cenas do Pixabay; o Coverr só é consultado quando elas acabam."""
-    yield from _search_pixabay(client, term)
-    yield from _search_coverr(client, term)
+    """Cenas do Pixabay; o Coverr só é consultado quando elas acabam. Banco sem chave fica de fora."""
+    if os.getenv("PIXABAY_API_KEY", "").strip():
+        yield from _search_pixabay(client, term)
+    if os.getenv("COVERR_API_KEY", "").strip():
+        yield from _search_coverr(client, term)
 
 
 def _download(client: httpx.Client, url: str, dst: Path) -> None:

@@ -27,8 +27,8 @@ PROCESSING, COMPLETE, FAILED = 4, 1, -1
 BAD_RESPONSE = (httpx.HTTPError, ValueError, KeyError, TypeError)
 
 def missing_motor_keys() -> str | None:
-    if not all(os.getenv(name, "").strip() for name in ("PIXABAY_API_KEY", "COVERR_API_KEY")):
-        return "Defina PIXABAY_API_KEY e COVERR_API_KEY em backend/.env."
+    if not any(os.getenv(name, "").strip() for name in ("PIXABAY_API_KEY", "COVERR_API_KEY")):
+        return "Defina PIXABAY_API_KEY ou COVERR_API_KEY em backend/.env."
     if len(os.getenv("MOTOR_KEY", "").strip()) < MIN_KEY_LENGTH:
         return f"Defina MOTOR_KEY em backend/.env.motor, com {MIN_KEY_LENGTH} caracteres ou mais."
     return None

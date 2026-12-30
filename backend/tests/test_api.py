@@ -5,6 +5,7 @@ import time
 import pytest
 from helpers import URL, fake_run, open_client, wait_for
 
+from app.agent.tools.motor import missing_motor_keys
 from app.core.errors import UserError
 
 
@@ -16,16 +17,25 @@ def test_voice(client, root):
 
 
 @pytest.mark.parametrize(
-    ("name", "file"),
-    [("MOTOR_KEY", "backend/.env.motor"), ("PIXABAY_API_KEY", "backend/.env."), ("COVERR_API_KEY", "backend/.env.")],
+    ("names", "file"),
+    [(["MOTOR_KEY"], "backend/.env.motor"), (["PIXABAY_API_KEY", "COVERR_API_KEY"], "backend/.env.")],
 )
 @pytest.mark.parametrize("value", [None, "", " "])
-def test_video_keys_are_required(client, root, monkeypatch, name, file, value):
-    monkeypatch.delenv(name) if value is None else monkeypatch.setenv(name, value)
+def test_video_keys_are_required(client, root, monkeypatch, names, file, value):
+    for name in names:
+        monkeypatch.delenv(name) if value is None else monkeypatch.setenv(name, value)
     response = client.post("/api/jobs", json={"url": URL})
     detail = response.json()["detail"]
-    assert response.status_code == 409 and name in detail and file in detail
+    assert response.status_code == 409 and all(name in detail for name in names) and file in detail
     assert not (root / "jobs").exists()
+
+
+@pytest.mark.parametrize(("pixabay", "coverr"), [("", "teste"), ("teste", "")])
+def test_one_scene_key_is_enough(monkeypatch, pixabay, coverr):
+    monkeypatch.setenv("MOTOR_KEY", "x" * 32)
+    monkeypatch.setenv("PIXABAY_API_KEY", pixabay)
+    monkeypatch.setenv("COVERR_API_KEY", coverr)
+    assert missing_motor_keys() is None
 
 
 def test_short_motor_key_is_refused(client, root, monkeypatch):

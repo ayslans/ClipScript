@@ -95,6 +95,19 @@ def test_coverr_covers_only_the_missing_term(banks, no_ffmpeg, tmp_path, answer)
     assert uses_coverr(str(tmp_path / "cenas"))
 
 
+@pytest.mark.parametrize(
+    ("missing", "scene", "unused"),
+    [("PIXABAY_API_KEY", "c1", "pixabay.com"), ("COVERR_API_KEY", "p1", "api.coverr.co")],
+)
+@pytest.mark.parametrize("value", ["", " "])
+def test_bank_without_key_is_not_searched(banks, no_ffmpeg, tmp_path, monkeypatch, missing, scene, unused, value):
+    found, calls = banks
+    found["pixabay", "desk"], found["coverr", "desk"] = [pixabay("p1")], [coverr("c1")]
+    monkeypatch.setenv(missing, value)
+    assert fetch(tmp_path, "desk", "desk")[0] == scene
+    assert unused not in hosts(calls)
+
+
 def test_unusable_results_are_skipped(banks, no_ffmpeg, tmp_path):
     found, _ = banks
     found["pixabay", "desk"] = [

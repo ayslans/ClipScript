@@ -360,6 +360,7 @@ def test_example_language_is_detected(monkeypatch, tmp_path, voice_dir, language
 
 def test_missing_motor_key_fails_early(monkeypatch, tmp_path, capsys):
     monkeypatch.setenv("OPENAI_API_KEY", "teste")
+    monkeypatch.delenv("PIXABAY_API_KEY", raising=False)
     monkeypatch.delenv("COVERR_API_KEY", raising=False)
     monkeypatch.setattr(cli, "has_voice", lambda voice_dir: True)
     (tmp_path / "exemplo.mp4").touch()

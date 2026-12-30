@@ -200,8 +200,8 @@ Nos dois casos, o vídeo fica em `backend/jobs/<id>/output/output_final.mp4`. A 
 |---|---|---|
 | `OPENAI_API_KEY` | obrigatória | Chave da API da OpenAI |
 | `LLM_MODEL` | `gpt-6.1-terra` | Modelo que planeja as cenas |
-| `PIXABAY_API_KEY` | obrigatória nos vídeos narrados | Chave da API do Pixabay, primeira fonte das cenas |
-| `COVERR_API_KEY` | obrigatória nos vídeos narrados | Chave da API do Coverr, usada quando o Pixabay não tem a cena |
+| `PIXABAY_API_KEY` | esta ou a do Coverr nos vídeos narrados | Chave da API do Pixabay, primeira fonte das cenas |
+| `COVERR_API_KEY` | esta ou a do Pixabay nos vídeos narrados | Chave da API do Coverr, usada quando o Pixabay não tem a cena ou está sem chave |
 | `HF_TOKEN` | opcional | Token do Hugging Face, só para criar o perfil de voz |
 | `WHISPER_MODEL` | `medium` | Modelo de transcrição; `small` é mais rápido e menos preciso. No Docker Compose, é sempre `small` |
 
