@@ -36,6 +36,21 @@ class NarrationScript(BaseModel):
     text: str = Field(min_length=1, description="Roteiro em português, com 70 a 75 palavras.")
 
 
+class SpeechParts(BaseModel):
+    """As três partes de um roteiro da semana, já como texto falado."""
+
+    hook: str
+    development: str
+    cta: str
+
+
+class SpeechCheck(BaseModel):
+    is_direction: bool = Field(
+        description="Verdadeiro se o trecho orienta quem produz o vídeo, em vez de ser a fala do narrador."
+    )
+    spoken: str = Field(description="A fala que substitui o trecho; vazia quando is_direction é falso.")
+
+
 class FootageTerm(BaseModel):
     index: int = Field(description="Número do trecho da fala.")
     term: str = Field(description="Termo de busca em inglês, com 1 a 3 palavras.")

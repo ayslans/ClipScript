@@ -8,14 +8,16 @@ import unicodedata
 from decimal import Decimal
 
 from num2words import num2words
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+from app.agent.schemas import SpeechParts
 
 MAX_WORDS = 300
 
 HEADING = re.compile(r"(\d+)\)\s+(.+)")
 NOT_SPOKEN = re.compile(r"\s*[🔗📊💡]|.*https?://")
 BULLET = re.compile(r"\s*(?:[-•]|\d+[.)])\s+")
-LABEL = re.compile(r"\s*(?:gancho|desenvolvimento|cta)\s*(?:\([^)]*\))?\s*:\s*", re.IGNORECASE)
+LABEL = re.compile(r"\s*(gancho|desenvolvimento|cta)\s*(?:\([^)]*\))?\s*:\s*", re.IGNORECASE)
 # Aspas simples dentro da palavra ("d'água") ficam.
 QUOTES = re.compile(r"[“”\"«»`*#]|(?<!\w)['‘’]|['‘’](?!\w)")
 NUMBER = re.compile(r"(?<![\w/:.,$-])(?<!\$\s)(R\$\s*)?(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d+))?(\s?%)?(?![\w/:-]|[.,]\d)")
@@ -36,6 +38,8 @@ class WeekScript(BaseModel):
     title: str
     text: str
     problem: str | None = None
+    # Só com Gancho, Desenvolvimento e CTA; não vai para a página.
+    parts: SpeechParts | None = Field(default=None, exclude=True)
 
 
 def _spell(match: re.Match[str]) -> str:
@@ -55,11 +59,15 @@ def _spell(match: re.Match[str]) -> str:
     return match[0] if ambiguous and not is_year else words
 
 
-def speech_text(block: str) -> str:
+def _script_lines(block: str) -> list[str]:
+    """Com a claquete, a fala começa depois dela."""
     lines = block.splitlines()
     start = next((index for index, line in enumerate(lines) if line.lstrip().startswith("🎬")), None)
-    if start is not None:
-        lines = [lines[start].partition(":")[2], *lines[start + 1 :]]
+    return lines if start is None else [lines[start].partition(":")[2], *lines[start + 1 :]]
+
+
+def speech_text(block: str) -> str:
+    lines = _script_lines(block)
 
     spoken = []
     for line in lines:
@@ -72,6 +80,21 @@ def speech_text(block: str) -> str:
         if re.search(r"\w", line):
             spoken.append(line if line[-1] in ".!?…:;," else f"{line}.")
     return NUMBER.sub(_spell, " ".join(spoken))
+
+
+def _speech_parts(block: str, text: str) -> SpeechParts | None:
+    parts: list[tuple[str, list[str]]] = [("", [])]
+    for line in _script_lines(block):
+        label = LABEL.match(QUOTES.sub("", BULLET.sub("", line, count=1)))
+        if label:
+            parts.append((label[1].casefold(), []))
+        parts[-1][1].append(line)
+    if [name for name, _ in parts] != ["", "gancho", "desenvolvimento", "cta"]:
+        return None
+    before, *spoken = (speech_text("\n".join(lines)) for _, lines in parts)
+    if before or not all(spoken) or " ".join(spoken) != text:
+        return None
+    return SpeechParts(hook=spoken[0], development=spoken[1], cta=spoken[2])
 
 
 def _problem(text: str) -> str | None:
@@ -99,7 +122,9 @@ def read_scripts(content: str) -> list[WeekScript]:
 
     scripts = []
     for number, (title, lines) in enumerate(blocks):
-        text = speech_text("\n".join(lines))
+        block = "\n".join(lines)
+        text = speech_text(block)
         key = hashlib.sha256(f"{number}\n{title}\n{text}".encode()).hexdigest()[:12]
-        scripts.append(WeekScript(key=key, title=title, text=text, problem=_problem(text)))
+        parts = _speech_parts(block, text)
+        scripts.append(WeekScript(key=key, title=title, text=text, problem=_problem(text), parts=parts))
     return scripts

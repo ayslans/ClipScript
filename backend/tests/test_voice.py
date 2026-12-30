@@ -434,7 +434,7 @@ def test_graph_from_example_to_video(monkeypatch, tmp_path):
 
 
 def test_route_input():
-    assert graph.route_input({"script_path": "roteiro.txt"}) == "narrate"
+    assert graph.route_input({"script_path": "roteiro.txt"}) == "prepare_speech"
     assert graph.route_input({"script_path": ""}) == "ingest"
 
 
@@ -454,7 +454,7 @@ def test_graph_from_script_to_video(monkeypatch, tmp_path):
     steps = []
     output = runner.run_job(tmp_path, "ab12cd34", str(script), profile, steps.append)
 
-    assert steps == ["narrate", "choose_terms", "footage"]
+    assert steps == ["prepare_speech", "narrate", "choose_terms", "footage"]
     assert received == [("ab12cd34", SCRIPT, ["desk", "desk"])]
     assert inspect_media_impl(output, str(tmp_path))["has_audio"]
     assert json.loads((script.parent / "narracao.json").read_text(encoding="utf-8"))["text"] == SCRIPT
@@ -499,3 +499,70 @@ def test_cli_rejects_link(monkeypatch, tmp_path, capsys, args, message):
         cli.main(args, root=tmp_path)
     assert message in capsys.readouterr().err
     assert not (tmp_path / "jobs").exists()
+
+
+HOOK, CTA = "E se sobrasse tempo na sua semana?", "Chama a gente na DM."
+GOOD = " ".join(["Uma tarefa por vez,"] * 15) + " fim."  # 61 palavras
+
+
+def speech_state(tmp_path, development="Mostre uma mesa cheia de papéis."):
+    folder = tmp_path / "intermediate"
+    folder.mkdir()
+    (folder / "roteiro.txt").write_text(f"{HOOK} {development} {CTA}", encoding="utf-8")
+    parts = {"hook": HOOK, "development": development, "cta": CTA}
+    (folder / "partes.json").write_text(json.dumps(parts), encoding="utf-8")
+    return {"job_dir": str(tmp_path), "script_path": str(folder / "roteiro.txt")}
+
+
+def fake_answers(monkeypatch, module, *answers):
+    """O LLM devolve uma resposta por chamada; a lista guarda o texto de cada pedido."""
+    asked, queue = [], list(answers)
+
+    class FakeLLM:
+        def with_structured_output(self, schema):
+            return self
+
+        def invoke(self, messages):
+            asked.append("\n".join(message.content for message in messages))
+            return queue.pop(0)
+
+    monkeypatch.setattr(module, "get_llm", FakeLLM)
+    return asked
+
+
+def speech(spoken, is_direction=True):
+    return schemas.SpeechCheck(is_direction=is_direction, spoken=spoken)
+
+
+def test_ready_speech_is_kept_word_for_word(monkeypatch, tmp_path):
+    fake_answers(monkeypatch, narration, speech("", is_direction=False))
+    assert narration.prepare_speech_node(speech_state(tmp_path)) == {}
+    assert not (tmp_path / "intermediate" / "fala.txt").exists()
+
+
+def test_direction_becomes_speech(monkeypatch, tmp_path):
+    asked = fake_answers(monkeypatch, narration, speech(GOOD))
+    result = narration.prepare_speech_node(speech_state(tmp_path))
+    assert result == {"script_path": str(tmp_path / "intermediate" / "fala.txt")}
+    assert Path(result["script_path"]).read_text(encoding="utf-8") == f"{HOOK} {GOOD} {CTA}"
+    assert "Mostre uma mesa" in asked[0]
+
+
+@pytest.mark.parametrize("bad", ["Curta demais.", "palavra " * 120, f"{GOOD} São 30 tarefas."])
+def test_bad_speech_is_asked_again_once(monkeypatch, tmp_path, bad):
+    state = speech_state(tmp_path)
+    asked = fake_answers(monkeypatch, narration, speech(bad), speech(GOOD))
+    assert narration.prepare_speech_node(state)
+    assert "PROBLEMA" in asked[1] and "PROBLEMA" not in asked[0]
+    (tmp_path / "intermediate" / "fala.txt").unlink()
+    fake_answers(monkeypatch, narration, speech(bad), speech(bad))
+    with pytest.raises(UserError, match="Escreva o Desenvolvimento como fala"):
+        narration.prepare_speech_node(state)
+    assert not (tmp_path / "intermediate" / "fala.txt").exists()
+
+
+def test_script_without_parts_skips_the_llm(monkeypatch, tmp_path):
+    state = speech_state(tmp_path)
+    (tmp_path / "intermediate" / "partes.json").unlink()
+    monkeypatch.setattr(narration, "get_llm", lambda: pytest.fail("chamou o LLM"))
+    assert narration.prepare_speech_node(state) == {}

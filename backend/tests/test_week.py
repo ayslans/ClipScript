@@ -269,3 +269,34 @@ def test_interrupted_copy(client, folder, monkeypatch):
     [job] = generate(client, keys_of(client))
     assert wait_for(client, job["id"], "completed")["folder"]["error"]
     assert [path.name for path in folder.iterdir()] == [WEEK_FILE]
+
+
+PARTS_WEEK = "1) A\nGancho: Oi.\nDesenvolvimento: Mostre a mesa.\nCTA: Vem."
+
+
+def test_retry_keeps_the_parts(client, folder, monkeypatch, root):
+    fake_run(monkeypatch, fail_on("Oi"))
+    (folder / WEEK_FILE).write_text(PARTS_WEEK, encoding="utf-8")
+    [job] = generate(client, keys_of(client))
+    wait_for(client, job["id"], "failed")
+    fake_run(monkeypatch)
+    again = client.put(f"/api/jobs/{job['id']}/retry").json()
+    wait_for(client, again["id"], "completed")
+    for name in ("roteiro.txt", "partes.json"):
+        old, new = (root / "jobs" / i / "intermediate" / name for i in (job["id"], again["id"]))
+        assert old.read_text(encoding="utf-8") == new.read_text(encoding="utf-8")
+
+
+def test_job_shows_the_rewritten_speech(client, folder, monkeypatch):
+    def rewrite(job_dir, on_step):
+        (job_dir / "intermediate" / "fala.txt").write_text("Fala da IA.", encoding="utf-8")
+
+    fake_run(monkeypatch, rewrite)
+    write_week(folder, ["um"])
+    [job] = generate(client, keys_of(client))
+    done = wait_for(client, job["id"], "completed")
+    assert (done["script"], done["rewritten"]) == ("Fala da IA.", True)
+    fake_run(monkeypatch)
+    [other] = generate(client, keys_of(client))
+    done = wait_for(client, other["id"], "completed")
+    assert (done["script"], done["rewritten"]) == ("Fala do roteiro um.", False)

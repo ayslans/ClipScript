@@ -91,3 +91,40 @@ def test_feminine_number_is_left_to_the_author(written):
     # "dois tarefas" seria falado errado.
     [script] = read_scripts(f"1) Título\nFaltam {written}.")
     assert script.problem == f"Escreva por extenso: {written.split()[0]}"
+
+
+def script_with(labels, *parts):
+    return "1) Título\n" + "\n".join(f"{label} {part}" for label, part in zip(labels, parts, strict=True))
+
+
+PARTS = ("E se sobrasse tempo?", "Mostre uma mesa cheia.", "Chama na DM.")
+
+
+@pytest.mark.parametrize(
+    "labels",
+    [
+        ("- Gancho:", "- Desenvolvimento:", "- CTA:"),
+        ("**Gancho (0-3s):**", "**Desenvolvimento:**", "**CTA:**"),
+        ("Gancho:", "Desenvolvimento (30s):", "cta:"),
+        ("🎬 Roteiro:\nGancho:", "Desenvolvimento:\n-", "CTA:\n"),
+    ],
+)
+def test_parts_follow_the_labels(labels):
+    [script] = read_scripts(script_with(labels, *PARTS))
+    assert (script.parts.hook, script.parts.development, script.parts.cta) == PARTS
+    assert script.text == " ".join(PARTS)
+    assert "parts" not in script.model_dump()
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "1) T\nGancho: Oi.\nDesenvolvimento: Mostre.",
+        "1) T\nCTA: Oi.\nDesenvolvimento: Mostre.\nGancho: Vem.",
+        "1) T\nFala solta.\nGancho: Oi.\nDesenvolvimento: Mostre.\nCTA: Vem.",
+        "1) T\nGancho: Oi.\nDesenvolvimento:\nCTA: Vem.",
+    ],
+)
+def test_script_without_the_three_labels_has_no_parts(content):
+    [script] = read_scripts(content)
+    assert script.parts is None and script.text and "Gancho" not in script.text

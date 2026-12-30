@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import logging
 import os
 import threading
@@ -19,6 +20,15 @@ from app.services.drive_folder import clear_week, save_week_video
 from app.services.week_scripts import WeekScript
 
 logger = logging.getLogger("uvicorn.error")
+
+
+def write_script(job_dir: Path, script: WeekScript) -> Path:
+    path = job_dir / "intermediate" / "roteiro.txt"
+    path.parent.mkdir(parents=True)
+    path.write_text(script.text, encoding="utf-8")
+    if script.parts:
+        path.with_name("partes.json").write_text(script.parts.model_dump_json(indent=2), encoding="utf-8")
+    return path
 
 
 class FolderCopy(BaseModel):
@@ -93,7 +103,7 @@ class JobQueue:
                     self._save(old.model_copy(update={"folder": None}))
             batch, now = uuid.uuid4().hex, datetime.now(UTC)
             jobs = [
-                self._create_weekly(script.title, script.text, batch, slot, now + timedelta(microseconds=slot))
+                self._create_weekly(script, batch, slot, now + timedelta(microseconds=slot))
                 for slot, script in enumerate(scripts)
             ]
             for job in jobs:
@@ -111,8 +121,15 @@ class JobQueue:
                 return job
             if job.status == "completed":
                 raise UserError("Este vídeo já está pronto.")
-            text = self._script_path(job).read_text(encoding="utf-8")
-            again = self._create_weekly(job.title, text, job.batch, job.slot, datetime.now(UTC))
+            path = self._script_path(job)
+            parts_path = path.with_name("partes.json")
+            script = WeekScript(
+                key="",
+                title=job.title,
+                text=path.read_text(encoding="utf-8"),
+                parts=json.loads(parts_path.read_text(encoding="utf-8")) if parts_path.is_file() else None,
+            )
+            again = self._create_weekly(script, job.batch, job.slot, datetime.now(UTC))
             self._start(again)
         return again
 
@@ -147,11 +164,9 @@ class JobQueue:
     def _script_path(self, job: Job) -> Path:
         return self.jobs_dir / job.id / "intermediate" / "roteiro.txt"
 
-    def _create_weekly(self, title: str, text: str, batch: str, slot: int, created_at: datetime) -> Job:
-        job = Job(id=uuid.uuid4().hex[:8], title=title, batch=batch, slot=slot, created_at=created_at)
-        path = self._script_path(job)
-        path.parent.mkdir(parents=True)
-        path.write_text(text, encoding="utf-8")
+    def _create_weekly(self, script: WeekScript, batch: str, slot: int, created_at: datetime) -> Job:
+        job = Job(id=uuid.uuid4().hex[:8], title=script.title, batch=batch, slot=slot, created_at=created_at)
+        write_script(self.jobs_dir / job.id, script)
         self._save(job)
         return job
 

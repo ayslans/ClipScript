@@ -88,7 +88,13 @@ def get_job(job: FoundJob, queue: Queue) -> JobDetail:
         file = queue.jobs_dir / job.id / path
         return file.read_text(encoding="utf-8") if file.is_file() else None
 
-    return JobDetail(**job.model_dump(), script=text("intermediate/roteiro.txt"), credit=text("output/creditos.txt"))
+    rewritten = text("intermediate/fala.txt")
+    return JobDetail(
+        **job.model_dump(),
+        script=rewritten or text("intermediate/roteiro.txt"),
+        rewritten=bool(rewritten),
+        credit=text("output/creditos.txt"),
+    )
 
 
 @router.get("/jobs/{job_id}/video")
