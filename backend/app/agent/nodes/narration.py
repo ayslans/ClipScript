@@ -11,6 +11,7 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from app.agent.llm import get_llm
 from app.agent.schemas import NarrationScript
 from app.agent.state import PipelineState
+from app.agent.tools.pacing import pace_speech_impl
 from app.agent.tools.score import transcribe_score_impl
 from app.agent.tools.voice import join_takes_impl, narrate_impl
 from app.agent.tools.whisper import transcribe_audio
@@ -137,7 +138,9 @@ def narrate_node(state: PipelineState) -> dict[str, Any]:
         folder.mkdir(parents=True, exist_ok=True)
         takes.append(_narrate_sentence(state, sentence, folder))
 
-    wav, offsets, duration = join_takes_impl([path for path, _ in takes], str(intermediate / "narracao.wav"), root)
+    joined, offsets, joined_duration = join_takes_impl(
+        [path for path, _ in takes], str(intermediate / "frases" / "juntas.wav"), root
+    )
     segments = [
         {
             "words": [
@@ -147,14 +150,20 @@ def narrate_node(state: PipelineState) -> dict[str, Any]:
         }
         for (_, words), offset in zip(takes, offsets)
     ]
-    transcript_path = intermediate / "narracao.json"
-    transcript = {"text": text, "language": "pt", "duration": duration, "segments": segments}
-    transcript_path.write_text(json.dumps(transcript, ensure_ascii=False, indent=2), encoding="utf-8")
-
-    score = transcribe_score_impl(wav, str(transcript_path), str(intermediate / "partitura.json"), root)
+    # O tom é conferido antes do ritmo, com os tempos do áudio que o Whisper ouviu.
+    heard_path = intermediate / "frases" / "juntas.json"
+    heard = {"text": text, "language": "pt", "duration": joined_duration, "segments": segments}
+    heard_path.write_text(json.dumps(heard, ensure_ascii=False, indent=2), encoding="utf-8")
+    score = transcribe_score_impl(joined, str(heard_path), str(intermediate / "partitura.json"), root)
     shift = score["median_midi"] - voice_score["median_midi"]
     if abs(shift) > MAX_PITCH_SHIFT:
         raise UserError(f"O tom da narração ficou a {shift:+.1f} semitons da sua voz. Tente de novo.")
+
+    wav = str(intermediate / "narracao.wav")
+    segments, duration = pace_speech_impl(joined, segments, wav, root)
+    transcript_path = intermediate / "narracao.json"
+    transcript = {**heard, "duration": duration, "segments": segments}
+    transcript_path.write_text(json.dumps(transcript, ensure_ascii=False, indent=2), encoding="utf-8")
     return {
         "audio_clean_path": wav,
         "transcript_path": str(transcript_path),

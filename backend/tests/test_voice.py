@@ -14,6 +14,7 @@ from app.agent.nodes import audio, narration
 from app.agent.tools import voice as voice_tool
 from app.agent.tools import whisper
 from app.agent.tools.ffmpeg import inspect_media_impl
+from app.agent.tools.pacing import TEMPO
 from app.agent.tools.score import note_name, pitch_hz, transcribe_score_impl
 from app.core.errors import UserError
 
@@ -262,14 +263,25 @@ def test_narrate_repeats_only_the_bad_sentence(monkeypatch, tmp_path):
     fake_transcriber(monkeypatch, FIRST.lower(), "um um um", SECOND.lower())
     result = narration.narrate_node(narrate_state(tmp_path))
     assert spoken == [FIRST, SECOND, SECOND]
-    assert result["metadata"] == {"has_video": False, "duration": pytest.approx(4.5)}
+    assert result["metadata"]["has_video"] is False
     transcript = json.loads(Path(result["transcript_path"]).read_text(encoding="utf-8"))
     words = [word for segment in transcript["segments"] for word in segment["words"]]
     assert [word["word"] for word in words] == SCRIPT.split()
-    # A segunda frase começa depois dos 2 s da primeira e da pausa.
-    assert transcript["segments"][1]["words"][0]["start"] == pytest.approx(2.25)
+    assert transcript["duration"] == result["metadata"]["duration"]
+    # O WAV ainda não tem a velocidade; os tempos já têm.
     with wave.open(result["audio_clean_path"]) as wav:
-        assert wav.getnframes() / wav.getframerate() == pytest.approx(4.5)
+        assert wav.getnframes() / wav.getframerate() == pytest.approx(transcript["duration"] * TEMPO, abs=0.02)
+
+
+def test_narration_is_paced(monkeypatch, tmp_path):
+    fake_narrator(monkeypatch)
+    fake_transcriber(monkeypatch, FIRST, SECOND)
+    paced = [{"words": [{"word": "Grave", "start": 1.0, "end": 2.0}]}]
+    monkeypatch.setattr(narration, "pace_speech_impl", lambda *args: (paced, 7.5))
+    result = narration.narrate_node(narrate_state(tmp_path))
+    transcript = json.loads(Path(result["transcript_path"]).read_text(encoding="utf-8"))
+    assert (transcript["segments"], transcript["duration"]) == (paced, 7.5)
+    assert result["metadata"]["duration"] == 7.5
 
 
 def test_narrate_accepts_name_whisper_cannot_spell(monkeypatch, tmp_path):
@@ -398,7 +410,7 @@ def test_graph_from_example_to_video(monkeypatch, tmp_path):
         return shutil.copy2(example, Path(output_dir) / "input.mp4")
 
     monkeypatch.setattr(runner, "download_audio_impl", download)
-    received = fake_footage(monkeypatch, 4.5)
+    received = fake_footage(monkeypatch, 5.8)
     steps = []
     runner.run_job(tmp_path, "ab12cd34", "https://youtu.be/a", profile, steps.append)
 
@@ -412,11 +424,11 @@ def test_graph_from_example_to_video(monkeypatch, tmp_path):
         "choose_terms",
         "footage",
     ]
-    assert received == [("ab12cd34", SCRIPT, ["desk"])]
+    assert received == [("ab12cd34", SCRIPT, ["desk", "desk"])]
     job = next((tmp_path / "jobs").iterdir())
     info = inspect_media_impl(str(job / "output" / "output_final.mp4"), str(tmp_path))
     assert (info["width"], info["height"], info["has_audio"]) == (1080, 1920, True)
-    assert info["duration"] == pytest.approx(4.5, abs=0.2)
+    assert info["duration"] == pytest.approx(5.8, abs=0.2)
     assert calls == [schemas.NarrationScript, schemas.FootagePlan]
     assert not (job / "scenes").exists()
 
@@ -438,12 +450,12 @@ def test_graph_from_script_to_video(monkeypatch, tmp_path):
     script = tmp_path / "jobs" / "ab12cd34" / "intermediate" / "roteiro.txt"
     script.parent.mkdir(parents=True)
     script.write_text(SCRIPT, encoding="utf-8")
-    received = fake_footage(monkeypatch, 4.5)
+    received = fake_footage(monkeypatch, 5.8)
     steps = []
     output = runner.run_job(tmp_path, "ab12cd34", str(script), profile, steps.append)
 
     assert steps == ["narrate", "choose_terms", "footage"]
-    assert received == [("ab12cd34", SCRIPT, ["desk"])]
+    assert received == [("ab12cd34", SCRIPT, ["desk", "desk"])]
     assert inspect_media_impl(output, str(tmp_path))["has_audio"]
     assert json.loads((script.parent / "narracao.json").read_text(encoding="utf-8"))["text"] == SCRIPT
     assert calls == [schemas.FootagePlan]
