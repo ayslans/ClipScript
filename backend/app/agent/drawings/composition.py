@@ -11,7 +11,7 @@ from typing import Any
 from app.agent.drawings.layouts import COLORS, LAYOUTS, Motion, SceneChoice
 from app.agent.drawings.pieces import INK, NAVY, ORANGE, YELLOW, brand
 
-LEAD, TAIL = 0.24, 0.26  # as cenas vizinhas se sobrepõem durante a transição
+LEAD, TAIL = 0.24, 0.36  # as cenas vizinhas se sobrepõem durante a transição
 TRANSITIONS = (("whip", 0.42), ("iris", 0.4), ("dive", 0.6))
 CAPTION_WORDS = 4
 

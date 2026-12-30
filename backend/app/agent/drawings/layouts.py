@@ -121,6 +121,8 @@ class Stage:
         rest = self.seconds - start
         size = rest if duration is None else min(duration * min(self.seconds / NOMINAL, 1), rest)
         self.motions.append(Motion(kind, f"#{self.id(target)}", start, round(size, 3), options))
+        if kind == "jump":  # sem quem pule, a sombra ficaria sozinha no chão
+            self.move("fade", target.replace("-body", "-shadow"), at + 0.08, 0.2)
 
     def scene(self, kind: str, at: float, duration: float, **options: Any) -> None:
         """Movimento da cena inteira: câmera ou tremor."""
@@ -134,7 +136,10 @@ class Stage:
 
     def person(self, name: str, x: float, y: float, scale: float, seat: int, **options: Any) -> str:
         figure = person(self.id(name), self.choice.cast[seat], **options)
-        return shadow(x, y + 262 * scale, int(175 * scale)) + group(figure, x, y, scale, self.id(f"{name}-body"))
+        return self.shadow(name, x, y + 262 * scale, int(175 * scale)) + group(figure, x, y, scale, self.id(f"{name}-body"))
+
+    def shadow(self, name: str, x: float, y: float, width: int) -> str:
+        return f'<g id="{self.id(f"{name}-shadow")}">{shadow(x, y, width)}</g>'
 
     def finish(self, middle: str, front: str, slam: float = 0.75, background: str = "") -> Drawing:
         """Fundo, título e câmera comuns a todos os desenhos."""
@@ -217,7 +222,7 @@ def draw_time(choice: SceneChoice, prefix: str, seconds: float) -> Drawing:
 def draw_agent(choice: SceneChoice, prefix: str, seconds: float) -> Drawing:
     stage = Stage(choice, prefix, seconds)
     middle = group(panel(stage.id("panel"), choice.labels), 700, 985, 1.08, stage.id("panel-body"))
-    front = shadow(215, 1378, 180) + group(robot(stage.id("robot")), 215, 1080, 0.94, stage.id("robot-body"))
+    front = stage.shadow("robot", 215, 1378, 180) + group(robot(stage.id("robot")), 215, 1080, 0.94, stage.id("robot-body"))
     front += "".join(group(sheet(), 540, 940, 0.9, stage.id(f"sheet{i}")) for i in range(5))
     for index, y in enumerate((881, 1009, 1136)):
         front += ring(stage.id(f"ring{index}"), 488, y, GREEN, 46)
@@ -231,8 +236,7 @@ def draw_agent(choice: SceneChoice, prefix: str, seconds: float) -> Drawing:
     for index in range(5):
         at = 0.55 + index * 0.38
         flight = {"from_x": -900, "from_y": 260 - index * 130, "from_rotation": -80 + index * 30, "to_x": 150}
-        stage.move("slide", f"sheet{index}", at, 0.5, **flight, to_scale=0.1, to_rotation=190, ease="power1.inOut")
-        stage.move("fade", f"sheet{index}", at + 0.5, 0.04, **{"from": 1, "to": 0})
+        stage.move("slide", f"sheet{index}", at, 0.5, **flight, to_scale=0, to_rotation=190, ease="power1.inOut")
     for index, at in enumerate((0.95, 1.5, 2.1)):
         stage.move("slide", f"panel-row{index}", at - 0.1, 0.28, from_x=60, from_scale=0.2, ease="back.out(1.6)")
         stage.move("fade", f"panel-row{index}", at - 0.1, 0.1)

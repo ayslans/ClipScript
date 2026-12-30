@@ -144,3 +144,21 @@ def test_hyperframes_accepts_the_composition(tmp_path):
     report = validate_project_impl(str(tmp_path / "p"), str(tmp_path / "s"), middles, str(tmp_path), only_samples=True)
     assert report["ok"], report["errors"]
     assert len(report["snapshots"]) == len(names)
+
+
+def test_previous_scene_lasts_until_the_iris_covers_the_corners():
+    # O círculo começa 0,06 s antes do corte e só alcança os cantos perto do fim.
+    assert composition.TAIL >= dict(composition.TRANSITIONS)["iris"] - 0.06
+
+
+@pytest.mark.parametrize("name", [name for name in LAYOUTS])
+def test_shadow_waits_for_who_jumps_in(name):
+    drawing = LAYOUTS[name].draw(choice(name, 0), "c0", 5)
+    jumps = {m.target: m.at for m in drawing.motions if m.kind == "jump"}
+    fades = {m.target: m.at for m in drawing.motions if m.kind == "fade"}
+    assert all(fades[target.replace("-body", "-shadow")] >= at for target, at in jumps.items())
+
+
+def test_flying_sheets_vanish_at_the_panel():
+    motions = LAYOUTS["agente"].draw(choice("agente", 0), "c0", 6).motions
+    assert {m.options["to_scale"] for m in motions if m.kind == "slide" and "sheet" in m.target} == {0}
