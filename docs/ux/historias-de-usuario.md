@@ -130,7 +130,7 @@ Como Criador de conteúdo, quero receber os vídeos da semana na minha pasta do 
 
 ### HU19: Escolher e gerar os vídeos da semana
 **Perfil:** Criador de conteúdo  
-**Requisitos:** RF72, RF73, RF74, RF75, RF76
+**Requisitos:** RF72, RF73, RF74, RF75, RF76, RF86, RF87, RF88
 
 Como Criador de conteúdo, quero escolher sete roteiros do meu arquivo e gerar todos com um clique, para preparar a semana de uma só vez.
 
@@ -144,8 +144,22 @@ Como Operador da instalação, quero que a API e o Swagger exijam login, para qu
 
 ## 10. Funcionalidade: Cenas dos vídeos narrados
 
-### HU21: Ver cenas reais que acompanham a fala
+### HU21: Ver cenas animadas que acompanham a fala
 **Perfil:** Criador de conteúdo  
-**Requisitos:** RF04, RF78, RF79, RF80, RF81, RF82, RF83
+**Requisitos:** RF04, RF78, RF79, RF80, RF81, RF82
 
-Como Criador de conteúdo, quero ver cenas reais que acompanham a fala, para publicar vídeos que mostrem o assunto de cada trecho.
+Como Criador de conteúdo, quero ver cenas animadas que acompanham a fala, para publicar vídeos com um estilo único que mostrem o assunto de cada trecho.
+
+### HU23: Ouvir uma narração com emoção, efeitos e música
+**Perfil:** Criador de conteúdo  
+**Requisitos:** RF83, RF89, RF90, RF91
+
+Como Criador de conteúdo, quero que a narração varie de emoção e venha com efeitos e música do clima certo, para manter a atenção de quem assiste.
+
+## 11. Funcionalidade: Produção automática
+
+### HU22: Receber a semana pronta para conferir
+**Perfil:** Criador de conteúdo  
+**Requisitos:** RF84, RF85, RF86, RF87, RF88
+
+Como Criador de conteúdo, quero que os sete vídeos sejam criados quando eu colocar o arquivo na pasta, para só conferir o resultado no fim.

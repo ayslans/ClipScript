@@ -1,6 +1,6 @@
 # ClipScript: instruções para assistentes de código
 
-Pipeline local em Python que recebe um vídeo ou áudio falado, transcreve e renderiza um MP4. Com vídeo, um LLM gera storyboard e composição HyperFrames (HTML/CSS/GSAP), que são validados. Só com áudio, o LLM escolhe títulos e ícones e o Python desenha o vídeo. Com `--narrar`, a entrada é só um exemplo: o LLM escreve um roteiro original, a voz clonada do usuário o narra e o motor (MoneyPrinterTurbo) monta cenas reais do Pixabay e do Coverr. Uma API FastAPI e uma página Next.js fazem isso a partir de um link ou de sete roteiros prontos por semana, lidos de uma pasta do Google Drive, onde os vídeos são salvos. Uso local, um job por vez, sem banco ou CI.
+Pipeline local em Python que recebe um vídeo ou áudio falado, transcreve e renderiza um MP4. Com vídeo, um LLM gera storyboard e composição HyperFrames (HTML/CSS/GSAP), que são validados. Só com áudio, o LLM escolhe títulos e ícones e o Python desenha o vídeo. Com `--narrar`, a entrada é só um exemplo: o LLM escreve um roteiro original, a voz clonada do usuário o narra e o código desenha e anima cada cena, com efeitos sonoros e música do Coverr. Uma API FastAPI e uma página Next.js fazem isso a partir de um link ou de sete roteiros prontos por semana, lidos de uma pasta do Google Drive, onde os vídeos são salvos. Com `PRODUCAO_AUTOMATICA=1`, a leva semanal começa sozinha quando o arquivo chega. Uso local, um job por vez, sem banco ou CI.
 
 ## Stack
 
@@ -18,26 +18,26 @@ Pipeline local em Python que recebe um vídeo ou áudio falado, transcreve e ren
 | Mídia | binários `ffmpeg` e `ffprobe` no PATH |
 | Composição e render | CLI `hyperframes` 0.10.80 via `npx` (versão fixa em `HYPERFRAMES_PACKAGE`), Node.js >= 22.19 |
 | Render só de áudio | Pillow para os quadros, FFmpeg por stdin; fontes Inter e Font Awesome 4.7 |
-| Cenas dos vídeos narrados | MoneyPrinterTurbo 1.3.14 ("motor"), imagem oficial sem alterações, chamado por `httpx`; cenas do Pixabay e, na falta, do Coverr |
+| Vídeos narrados | SVG e movimentos em Python, animados por GSAP 3.14.2 no HyperFrames; voz e efeitos com NumPy e SciPy; música da API do Coverr por `httpx` |
 | Persistência | arquivos em `jobs/{job_id}/`, sem banco |
 
-Variáveis de ambiente (`.env`, lido por `load_dotenv`): `OPENAI_API_KEY` (obrigatória), `LLM_MODEL` (`gpt-6.1-terra`; o `gpt-4o` não passou na revisão visual), `WHISPER_MODEL` (`medium`), `WHISPER_DEVICE` (`auto`), `WHISPER_COMPUTE_TYPE` (`float16` em `cuda`, senão `int8`), `PIXABAY_API_KEY` e `COVERR_API_KEY` (ao menos uma nos vídeos narrados; banco sem chave não é consultado), `HF_TOKEN` (só para `--criar-voz`; exige aceitar os termos de `kyutai/pocket-tts`). Em `backend/.env.jwt`, lido por `api` e `web`: `API_JWT_SECRET` (32 caracteres ou mais), `API_USER` e `API_PASSWORD` (12 ou mais); a API não sobe sem eles. Em `backend/.env.motor`, lido por `api` e `motor`: `MOTOR_KEY` (32 ou mais); sem o arquivo, o Compose não sobe, e sem ela e sem a chave de um dos bancos nenhum vídeo narrado começa. `MOTOR_URL` é opcional (`http://motor:8080`). `DRIVE_FOLDER` é fixada em `docker-compose.yml`.
+Variáveis de ambiente (`.env`, lido por `load_dotenv`): `OPENAI_API_KEY` (obrigatória), `LLM_MODEL` (`gpt-6.1-terra`; o `gpt-4o` não passou na revisão visual), `WHISPER_MODEL` (`medium`), `WHISPER_DEVICE` (`auto`), `WHISPER_COMPUTE_TYPE` (`float16` em `cuda`, senão `int8`), `COVERR_API_KEY` (opcional, só para a música; sem ela o vídeo sai sem música), `PRODUCAO_AUTOMATICA` (`1` liga a leva semanal automática; padrão desligado), `HF_TOKEN` (só para `--criar-voz`; exige aceitar os termos de `kyutai/pocket-tts`). Em `backend/.env.jwt`, lido por `api` e `web`: `API_JWT_SECRET` (32 caracteres ou mais), `API_USER` e `API_PASSWORD` (12 ou mais); a API não sobe sem eles. `DRIVE_FOLDER` é fixada em `docker-compose.yml`.
 
 ## Mapa de arquivos
 
 | Caminho | Papel |
 |---|---|
 | `backend/app/main.py`, `backend/app/cli.py` | Pontos de entrada: `create_app` (API) e linha de comando |
-| `backend/app/api/` | `routes.py` (endpoints), `schemas.py` (contratos HTTP), `auth.py` (login, JWT e Swagger protegido) e `motor_voice.py` (rota interna que entrega `voz.mp3` ao motor) |
-| `backend/app/services/job_queue.py` | Fila de um job por vez, `job.json`, leva semanal, retomada e cópia para a pasta |
+| `backend/app/api/` | `routes.py` (endpoints), `schemas.py` (contratos HTTP) e `auth.py` (login, JWT e Swagger protegido) |
+| `backend/app/services/job_queue.py` | Fila de um job por vez, `job.json`, leva semanal, uma nova tentativa automática, retomada e cópia para a pasta |
+| `backend/app/services/auto_week.py` | Vigia do arquivo semanal e registro da última leva em `jobs/semana.json` |
 | `backend/app/services/week_scripts.py` | Separa o arquivo semanal e prepara o texto falado; sem E/S |
 | `backend/app/services/drive_folder.py` | Única parte que lê, grava e remove na pasta do Google Drive |
 | `infra/wsl/` | `montar-drive.sh` e `instalar.sh`: serviço e timer do systemd que montam a pasta em `/mnt/clipscript/drive` |
-| `infra/motor/iniciar.py` | Escreve o `config.toml` do motor a partir do ambiente e o inicia; roda no contêiner dele |
 | `backend/app/core/config.py` | `ROOT` e leitura do `.env` |
 | `backend/app/agent/graph.py` | Roteamento e montagem do grafo |
 | `backend/app/agent/state.py`, `schemas.py`, `llm.py` | `PipelineState`, saídas estruturadas do LLM e `get_llm` |
-| `backend/app/agent/nodes/` | Nós: `audio.py` (entrada e transcrição), `narration.py` (roteiro e voz), `footage.py` (termos de busca e cenas reais), `overlay.py` (gráficos sobre vídeo), `rendering.py` (cenas, render e falha) |
+| `backend/app/agent/nodes/` | Nós: `audio.py` (entrada e transcrição), `narration.py` (roteiro e voz), `sound.py` (emoção da voz e clima da música), `animation.py` (divisão da fala, escolha e montagem das cenas), `overlay.py` (gráficos sobre vídeo), `rendering.py` (cenas, render e falha) |
 | `backend/app/agent/runner.py` | `run_job`: estado inicial e execução de um job |
 | `backend/app/agent/tools/download.py` | Valida o link (`ALLOWED_HOSTS`) e baixa o áudio do exemplo |
 | `backend/app/core/errors.py` | `UserError`: a única exceção cuja mensagem aparece na página |
@@ -45,20 +45,23 @@ Variáveis de ambiente (`.env`, lido por `load_dotenv`): `OPENAI_API_KEY` (obrig
 | `backend/app/agent/tools/whisper.py` | Adaptador faster-whisper; grava `transcript.json`; modelo em cache por `lru_cache` |
 | `backend/app/agent/tools/score.py` | Partitura da fala: nota, duração e intensidade de cada palavra |
 | `backend/app/agent/tools/voice.py` | Perfil de voz e narração com Pocket TTS |
-| `backend/app/agent/tools/motor.py` | Cliente HTTP do motor: cria, acompanha, baixa e apaga a tarefa; `missing_motor_keys` e `wait_until_idle` |
-| `backend/app/agent/tools/scenes.py` | Busca cada cena no Pixabay e, na falta, no Coverr, e a corta em 1080x1920 e 5 s |
+| `backend/app/agent/tools/pacing.py` | Limpa a narração, iguala o volume das palavras e ajusta as pausas à pontuação |
+| `backend/app/agent/tools/emotion.py` | Curva de tom e volume por frase (`CURVES`) e acabamento da voz; se o ajuste tremer, vale a voz sem ele |
+| `backend/app/agent/tools/music.py` | Catálogo e faixas do Coverr em `jobs/trilhas/`; guarda só as sete últimas |
+| `backend/app/agent/tools/effects.py` | Efeitos sonoros gerados a partir dos movimentos (`SOUNDS`) e mixagem final |
+| `backend/app/agent/drawings/` | `pieces.py` (peças SVG), `layouts.py` (os 12 desenhos, `LAYOUTS`, e o vocabulário da IA), `composition.py` (cenas, transições e legenda), `motion.js` (executa os movimentos; não muda entre vídeos) e `sheet.py` (folha com todos os desenhos) |
 | `backend/app/agent/tools/hyperframes.py` | Adaptador do CLI: `lint`, `check`, `snapshot`, `render` |
-| `backend/app/agent/tools/scene_renderer.py` | Vídeo de entrada só de áudio: tempo das cenas e legendas, layout, desenho dos quadros e envio ao FFmpeg. Nos vídeos narrados, `burn_captions_impl` só põe a legenda sobre as cenas. `ICONS` é o vocabulário de ícones do LLM |
+| `backend/app/agent/tools/scene_renderer.py` | Vídeo de entrada só de áudio: tempo das cenas e legendas, layout, desenho dos quadros e envio ao FFmpeg. `ICONS` é o vocabulário de ícones do LLM |
 | `backend/config/DESIGN.md` | Guia visual das entradas com vídeo, enviado inteiro ao LLM; valores iniciais neutros |
 | `backend/tests/test_pipeline.py` | Testes unitários e de integração com FFmpeg |
 | `backend/tests/test_python_render.py` | Testes do render em Python; exigem as fontes do contêiner |
 | `backend/tests/test_voice.py` | Testes de partitura, voz e narração; exigem as dependências do contêiner |
 | `backend/tests/test_week_scripts.py`, `test_week.py`, `test_auth.py` | Testes do arquivo semanal, da leva com a pasta e do acesso; `helpers.py` e `conftest.py` são comuns |
-| `backend/tests/test_scenes.py`, `test_motor.py`, `test_motor_voice.py`, `test_footage.py` | Testes da busca de cenas, do cliente do motor, da rota da narração e das cenas, sem internet |
+| `backend/tests/test_drawings.py`, `test_animation.py`, `test_emotion.py`, `test_pacing.py`, `test_music.py`, `test_effects.py`, `test_auto_week.py`, `test_cli_teste.py` | Testes dos desenhos, da montagem, da voz, do som e da produção automática, sem internet |
 | `backend/voices/default/` | Perfil da voz do usuário: `timbre.safetensors`, `partitura.json` e a gravação. Dado biométrico, fora do Git e da imagem |
 | `backend/jobs/` | Artefatos por execução, inclusive `scenes/`, a composição gerada pelo LLM e sobrescrita a cada tentativa |
 | `frontend/src/` | Página: `proxy.ts` (assina com JWT os pedidos à API), `app/` (rotas), `components/`, `hooks/queries.ts` (TanStack Query), `stores/selection.ts` (job selecionado), `lib/api.ts` (contratos Zod e chamadas). Testes em `frontend/tests/` |
-| `docker-compose.yml` | Sobe `api` e `web`, com portas só em `127.0.0.1`, e `motor`, sem porta publicada |
+| `docker-compose.yml` | Sobe `api` e `web`, com portas só em `127.0.0.1` |
 | `.github/workflows/ci.yml` | Lint, testes e imagens Docker a cada pull request e na `main` |
 | `backend/Dockerfile` | Imagem com Python, Node.js, FFmpeg e Chromium, sem root |
 | `backend/requirements.txt` | Dependências com versão mínima, sem lockfile |
@@ -92,28 +95,33 @@ Com `--narrar` ou pela API (`voice_dir` no estado), o vídeo de exemplo só forn
 ```
   link -> download (yt-dlp) -> jobs/{id}/input/input.*
   -> transcribe -> write_script  LLM -> NarrationScript -> intermediate/roteiro.txt
-                -> narrate       Pocket TTS -> intermediate/narracao.{wav,json} e partitura.json
-                -> choose_terms  LLM -> FootagePlan -> um termo em inglês por trecho de CLIP_SECONDS
-                -> footage       voz tratada -> intermediate/voz.mp3; motor -> output/render_raw.mp4
-                                 -> legenda -> output/render_voiced.mp4 -> ducking, se houver trilha -> output/output_final.mp4
+                -> narrate         Pocket TTS e ritmo -> intermediate/narracao.{wav,json} e partitura.json
+                -> direct_sound    LLM -> SoundPlan; curvas e acabamento -> intermediate/voz.wav
+                -> plan_animation  código divide a fala; LLM -> AnimationPlan -> intermediate/cenas.json
+                -> animate         scenes/{index.html,styles.css,main.js} -> lint, check, snapshot -> render mudo
+                                   -> voz, efeitos e música -> output/output_final.mp4
 ```
 
-Antes do primeiro nó, `run_job` chama `wait_until_idle`: motor desligado ou ocupado aparece antes de carregar modelos ou gastar créditos. Em `footage`, `release_models` libera os modelos de voz antes do motor, pois os dois não cabem juntos na memória. `fetch_scenes_impl` grava uma cena por termo em `scenes/{job_id}/`, no volume `clipscript-scenes`, que o motor só lê e que é limpo ao fim. O motor recebe roteiro e caminhos em `POST /api/v1/videos`, busca `voz.mp3` em `POST /motor/v1/audio/speech` da API e monta as cenas sem legenda nem música. O MP4 dele é conferido (faixas e duração) antes da legenda. Falha do motor vira `UserError`, sem volta ao visual antigo. Com cenas do Coverr, `output/creditos.txt` guarda o crédito que a página mostra.
+A IA só escolhe: emoção, clima, desenho, cor, pessoas e textos curtos. Posição, tempo, movimento e som são do código, e `plan_problems` recusa o plano fora das regras, com uma segunda chamada. `split_scenes` corta a fala em cenas de 2,5 a 6 s, de preferência no fim de uma frase; a última é sempre `dm`. `release_models` libera os modelos de voz antes do Chromium, pois os dois não cabem juntos na memória. O `check` olha cada cena já montada (`only_samples`), porque no meio de uma troca um texto cobre outro. O vídeo é conferido (faixas e duração) antes de virar `output_final.mp4`. Com música, `output/creditos.txt` guarda o crédito que a página mostra; sem música, `output/sem_musica.txt` faz a página avisar.
+
+`write_composition` devolve os mesmos `Motion` que o `motion.js` executa, e `mix_sound_impl` os usa para pôr cada efeito no tempo. Tipo de movimento novo exige entrada em `SOUNDS` ou `SILENT`. Desenho novo entra em `LAYOUTS` e aparece na folha: `python -m app.agent.drawings.sheet saida.png`.
 
 `narrate` fala frase por frase: gerar o roteiro inteiro de uma vez pulava trechos. Cada frase é transcrita e refeita até `NARRATION_TAKES` vezes; vale a primeira com semelhança `GOOD_TAKE` ou, no fim, a melhor acima de `ACCEPTABLE_TAKE`. Depois, a mediana do tom não pode se afastar mais de `MAX_PITCH_SHIFT` semitons da partitura da voz.
 
-Com um roteiro da semana, a entrada de `run_job` é um `.txt`: `route_input` começa em `narrate`, sem transcrição nem `write_script`. Nenhum LLM altera o texto, que é o mesmo mostrado na página:
+Com um roteiro da semana, a entrada de `run_job` é um `.txt`: `route_input` começa em `prepare_speech`, sem transcrição nem `write_script`. Texto pronto é falado como está. Se o Desenvolvimento for uma orientação de produção, o LLM o transforma em `fala.txt`, sem mexer no Gancho nem no CTA, e a página avisa (`rewritten`):
 
 ```
   SEMANANEWROTEIROCOMPLETO.md -> read_scripts -> escolha na página -> jobs/{id}/intermediate/roteiro.txt
-  -> narrate -> choose_terms -> footage -> cópia para a pasta como SEMANANEW{0..6}.mp4
+  -> prepare_speech -> narrate -> direct_sound -> plan_animation -> animate -> cópia para a pasta como SEMANANEW{0..6}.mp4
 ```
 
-Semana: `GET /api/week` lê o arquivo a cada consulta. `POST /api/week` (`{keys}`) recusa chaves que não estão mais no arquivo, remove os vídeos anteriores da pasta e cria uma leva (`batch`, `slot`). `PUT /api/jobs/{id}/retry` refaz só o que falhou, se for da semana atual, e `PUT /api/jobs/{id}/folder` repete a cópia. Falha na pasta fica em `Job.folder.error` e nunca muda `status`.
+Semana: `GET /api/week` lê o arquivo a cada consulta. `POST /api/week` (`{keys}`) recusa chaves que não estão mais no arquivo, move os vídeos anteriores para `SEMANA-ANTERIOR` e cria uma leva (`batch`, `slot`). Vídeo da semana que falha é refeito uma vez, sozinho (`Job.retried`). `PUT /api/jobs/{id}/retry` refaz só o que falhou, se for da semana atual, e `PUT /api/jobs/{id}/folder` repete a cópia. Falha na pasta fica em `Job.folder.error` e nunca muda `status`.
+
+Produção automática: `AutoWeek` lê o arquivo a cada 10 minutos e, com duas leituras iguais, cria uma leva com os sete primeiros roteiros válidos. Uma leva por semana (segunda a domingo, horário de Brasília), e o mesmo conteúdo nunca se repete. O registro é gravado antes dos jobs, e a geração manual também conta.
 
 Acesso: toda rota de `/api`, `/docs` e `/openapi.json` exige JWT, por `Authorization: Bearer` (assinado por `frontend/src/proxy.ts`, 60 s, ou emitido por `POST /token`, 1 h, usado pelo botão Authorize do Swagger) ou pelo cookie de `/login` (1 h). `proxy.ts` só assina pedidos feitos a `localhost` ou `127.0.0.1`.
 
-API: `GET /api/voice`, `POST /api/jobs` (`{url}`), `GET /api/jobs`, `GET /api/jobs/{id}` e `GET /api/jobs/{id}/video` (`?download=1`). `POST` devolve o job existente se o mesmo link ainda estiver ativo. Ao subir, jobs `running` viram `failed` e os `queued` continuam. `UserError` em uma rota vira 409. O navegador só fala com a página, que repassa `/api/*` por *rewrite*; o destino (`API_URL`) é fixado no build da imagem `web`.
+API: `GET /api/voice`, `POST /api/jobs` (`{url}`), `GET /api/jobs`, `GET /api/jobs/{id}` e `GET /api/jobs/{id}/video` (`?download=1`). `POST` devolve o job existente se o mesmo link ainda estiver ativo. Ao subir, jobs `running` viram `failed` (o da semana ganha uma nova tentativa) e os `queued` continuam. `UserError` em uma rota vira 409. O navegador só fala com a página, que repassa `/api/*` por *rewrite*; o destino (`API_URL`) é fixado no build da imagem `web`.
 
 As legendas saem dos tempos do Whisper, sem LLM. Na narração, `spell_as_script` põe as palavras do roteiro nesses tempos. Em `render_scenes`, layout e cores são constantes do módulo.
 
@@ -126,8 +134,8 @@ O estado carrega caminhos e metadados; o conteúdo fica em disco. Exceções den
 Remova cada item ao resolvê-lo.
 
 1. Erro de ambiente no CLI `hyperframes` é tratado como erro de geração e consome tentativas.
-2. Uma montagem abandonada segue no motor até terminar, pois a API dele não cancela tarefas. O próximo vídeo narrado espera antes de começar.
-3. As cenas reais ainda não foram provadas com um vídeo completo e chaves reais do Pixabay e do Coverr.
+2. As 12 cenas são fixas: um roteiro longo repete desenhos, nunca em seguida.
+3. Desenhar leva cerca de 15 vezes a duração do vídeo; uma semana inteira ainda não foi medida.
 
 ## Comandos
 
@@ -150,12 +158,13 @@ docker run --rm --shm-size=1g --env-file backend/.env \
   -v /caminho/da/pasta:/in:ro clipscript /in/video.mp4
 ```
 
-API e página juntas: `docker compose up -d --build`, em http://localhost:3000. Exige antes `sudo infra/wsl/instalar.sh '<pasta do Windows>'`, `backend/.env.jwt` e `backend/.env.motor` (veja o README). A API sobe por fábrica: `uvicorn --factory app.main:create_app`. Checagens do frontend, em `frontend/` com Node.js 24: `npm ci`, `npm test`, `npm run lint` e `npm run build` (inclui os tipos).
+API e página juntas: `docker compose up -d --build`, em http://localhost:3000. Exige antes `sudo infra/wsl/instalar.sh '<pasta do Windows>'` e `backend/.env.jwt` (veja o README). A API sobe por fábrica: `uvicorn --factory app.main:create_app`. Checagens do frontend, em `frontend/` com Node.js 24: `npm ci`, `npm test`, `npm run lint` e `npm run build` (inclui os tipos).
 
-Para criar a voz, monte também `-v "$PWD/backend/voices:/app/voices"` e acrescente `--criar-voz` (uma vez). Para narrar, use a rede do Compose, a única em que o motor existe, e só sem vídeo em criação, pois o comando não passa pela fila:
+Para criar a voz, monte também `-v "$PWD/backend/voices:/app/voices"` e acrescente `--criar-voz` (uma vez). Para narrar um link ou testar com o `NEW.md` da pasta (`TESTE0.mp4` a `TESTE2.mp4`, sem mexer na semana), use o contêiner da API, e só sem vídeo em criação, pois os comandos não passam pela fila:
 
 ```bash
 docker compose exec api /opt/venv/bin/python -m app.cli --narrar "https://..."
+docker compose exec api /opt/venv/bin/python -m app.cli --teste
 ```
 
 O volume `clipscript-models` guarda os modelos do Whisper e do Pocket TTS entre execuções. Ao mudar `HYPERFRAMES_PACKAGE`, mude também a versão no `Dockerfile`.
@@ -193,12 +202,12 @@ Os testes de render são pulados sem `ffmpeg`, e os de `test_python_render.py` e
 - Link do usuário passa por `validate_video_url`; não amplie `ALLOWED_HOSTS` com domínios genéricos nem habilite o extrator `generic`. Mantenha a lista igual em `frontend/src/lib/api.ts`.
 - Erro para o usuário é `UserError`; os demais viram "Erro interno" na API e vão só para o log.
 - Rota nova fica no `router` de `routes.py`, que já exige JWT. A página não tem login e assina os pedidos: não publique nenhuma das portas fora de `127.0.0.1`.
-- O contêiner `web` recebe só `.env.jwt`, e o `motor`, só `.env.motor`: nunca a chave da OpenAI.
-- Nunca altere o código do motor nem publique a porta dele; troque a versão só depois de repetir a Tarefa 1 de `docs/superpowers/plans/2026-12-29-motor-de-video.md`.
-- Na pasta do Google Drive, grave ou remova só `SEMANANEW0.mp4` a `SEMANANEW6.mp4`, por `drive_folder.py`, que confere a montagem antes. Não registre o conteúdo dos roteiros em log nem o endereço da pasta no repositório.
+- O contêiner `web` recebe só `.env.jwt`: nunca a chave da OpenAI.
+- Música só por `https` do host `cdn.coverr.co`, sem redirecionamento e com limite de tamanho. Nada do roteiro é enviado ao Coverr. Todo texto que entra no SVG passa por `html.escape`.
+- Na pasta do Google Drive, grave ou remova só `SEMANANEW0.mp4` a `SEMANANEW6.mp4` (também em `SEMANA-ANTERIOR`, com o marcador `.movendo`) e `TESTE0.mp4` a `TESTE2.mp4`, por `drive_folder.py`, que confere a montagem antes. Não registre o conteúdo dos roteiros em log nem o endereço da pasta no repositório.
 - Trate mídia, transcript e saída do LLM como não confiáveis. O HTML e o JS gerados são executados em um navegador durante `check`, `snapshot` e `render`: não exponha segredos nesse processo nem permita recursos remotos sem necessidade.
-- Nunca grave chaves em código, log ou artefato. Mantenha `.env`, `.env.jwt`, `.env.motor`, `jobs/` e `voices/` fora do Git. Crie perfil de voz só com o consentimento da própria pessoa.
-- Transcript, metadados e snapshots são enviados à OpenAI. O Pixabay e o Coverr recebem só os termos de busca. A chave do Pixabay vai no endereço: nunca registre URL nem `str(error)` do `httpx`. Não inclua dados além do necessário e avise antes de acrescentar outro destino.
+- Nunca grave chaves em código, log ou artefato. Mantenha `.env`, `.env.jwt`, `jobs/` e `voices/` fora do Git. Crie perfil de voz só com o consentimento da própria pessoa.
+- Transcript, metadados e snapshots são enviados à OpenAI. O Coverr recebe só pedidos do catálogo e da faixa. Nunca registre `str(error)` do `httpx`, que pode trazer a chave. Não inclua dados além do necessário e avise antes de acrescentar outro destino.
 
 ## Falhas e observabilidade
 

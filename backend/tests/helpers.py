@@ -126,9 +126,9 @@ def wait_for(client, job_id, *statuses, seconds=5):
 NAMES = ["um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove"]
 
 
-def write_week(folder, names=NAMES, extra=""):
+def write_week(folder, names=NAMES, extra="", file=WEEK_FILE):
     blocks = [f"{index}) Roteiro {name}\nFala do roteiro {name}.\n" for index, name in enumerate(names, 1)]
-    (folder / WEEK_FILE).write_text("\n".join(blocks) + extra, encoding="utf-8")
+    (folder / file).write_text("\n".join(blocks) + extra, encoding="utf-8")
 
 
 def settle(client):

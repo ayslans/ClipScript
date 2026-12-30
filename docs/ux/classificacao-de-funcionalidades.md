@@ -10,7 +10,7 @@ A marca "ainda não atendido" indica o requisito Previsto ou Sugestão que cobre
 
 ### HU01: Instalar e configurar o ClipScript
 - O operador deve conseguir definir a chave da OpenAI em um arquivo `.env`, criado a partir do modelo do repositório. **[Essencial]**
-- O operador deve conseguir gravar as chaves do Pixabay e do Coverr em `backend/.env` e a chave interna do motor de vídeo em `backend/.env.motor`, com comandos prontos. **[Essencial]**
+- O operador deve conseguir definir a chave opcional do Coverr e ligar a produção automática em `backend/.env`. **[Não essencial]**
 - O sistema deve abrir a página em http://localhost:3000 depois de um só comando do Docker Compose. **[Essencial]**
 - O sistema deve aceitar acesso à página só no próprio computador, sem login. **[Essencial]**
 - O sistema deve informar no terminal quando a chave da OpenAI não estiver definida, sem iniciar a geração. **[Essencial]**
@@ -43,7 +43,7 @@ A marca "ainda não atendido" indica o requisito Previsto ou Sugestão que cobre
 - O sistema deve recusar, antes do envio, campo vazio ou link que não seja `https` do YouTube, Instagram ou TikTok, e mostrar a orientação junto ao campo. **[Essencial]**
 - O sistema deve informar o motivo quando o exemplo não puder ser baixado, for ao vivo, passar de 10 minutos ou tiver arquivo grande demais. **[Essencial]**
 - O sistema deve desabilitar o botão "Criar vídeo" e explicar como criar o perfil de voz quando ele faltar. **[Essencial]**
-- O sistema deve informar quando a chave da OpenAI ou as chaves do motor de vídeo não estiverem definidas no servidor. **[Essencial]**
+- O sistema deve informar quando a chave da OpenAI não estiver definida no servidor. **[Essencial]**
 - O sistema deve avisar, antes do envio, que cada vídeo usa créditos da OpenAI. **[Essencial]**
 - O sistema deve selecionar o vídeo existente, sem criar outro, quando o mesmo link já estiver na fila ou em criação. **[Essencial]**
 - O sistema deve bloquear um segundo envio enquanto o primeiro é processado. **[Não essencial]**
@@ -53,7 +53,7 @@ A marca "ainda não atendido" indica o requisito Previsto ou Sugestão que cobre
 - O sistema deve entregar um roteiro em português sobre o tema do exemplo, mesmo quando o exemplo estiver em outro idioma. **[Essencial]**
 - O sistema deve narrar o roteiro com a voz do perfil criado. **[Essencial]**
 - O sistema deve entregar o vídeo sem imagem nem som do exemplo. **[Essencial]**
-- O sistema deve mostrar cenas reais e a legenda com o texto do roteiro, com a palavra falada em destaque. **[Essencial]**
+- O sistema deve mostrar cenas animadas e a legenda com o texto do roteiro, com a palavra falada em destaque. **[Essencial]**
 - O sistema deve informar quando não reconhecer fala no exemplo. **[Essencial]**
 - O sistema deve indicar a frase que não foi narrada corretamente após 5 tentativas. **[Essencial]**
 - O sistema deve informar quando o tom da narração ficar distante da voz gravada. **[Não essencial]**
@@ -127,8 +127,7 @@ A marca "ainda não atendido" indica o requisito Previsto ou Sugestão que cobre
 
 ### HU13: Narrar um exemplo pela linha de comando
 - O sistema deve aceitar como exemplo um link ou um arquivo de áudio ou vídeo. **[Essencial]**
-- O sistema deve gerar um vídeo com roteiro original, a voz do perfil e cenas reais. **[Essencial]**
-- O sistema deve informar quando faltarem as chaves do motor de vídeo. **[Essencial]**
+- O sistema deve gerar um vídeo com roteiro original, a voz do perfil e cenas animadas. **[Essencial]**
 - O sistema deve recusar o pedido sem perfil de voz e informar como criá-lo. **[Essencial]**
 - O sistema deve recusar link que não seja `https` do YouTube, Instagram ou TikTok. **[Essencial]**
 - O sistema deve informar quando o exemplo não tiver fala ou passar de 10 minutos. **[Essencial]**
@@ -185,13 +184,14 @@ A marca "ainda não atendido" indica o requisito Previsto ou Sugestão que cobre
 - O usuário deve conseguir salvar depois, com o botão "Salvar na pasta", sem gerar outro vídeo. **[Essencial]**
 
 ### HU19: Escolher e gerar os vídeos da semana
-- O sistema deve separar os roteiros do arquivo `SEMANANEWROTEIROCOMPLETO.md` e mostrar o texto exato que será falado. **[Essencial]**
+- O sistema deve separar os roteiros do arquivo `SEMANANEWROTEIROCOMPLETO.md` e mostrar o texto preparado para a fala. **[Essencial]**
 - O usuário deve conseguir escolher sete roteiros, ou todos os válidos quando houver menos, e gerar com um clique. **[Essencial]**
 - O sistema deve mostrar em cada roteiro escolhido o número do seu vídeo. **[Não essencial]**
-- O sistema deve narrar o texto sem reescrevê-lo. **[Essencial]**
+- O sistema deve narrar sem reescrever o texto que já for fala. **[Essencial]**
+- O sistema deve transformar em fala o Desenvolvimento escrito como orientação e avisar para conferência. **[Essencial]**
 - O sistema deve indicar o roteiro que não pode ser narrado e o motivo, como um número a escrever por extenso. **[Essencial]**
 - O sistema deve recusar a geração e pedir nova conferência quando o arquivo mudar depois da escolha. **[Essencial]**
-- O sistema deve informar, antes do clique, que os vídeos da pasta serão substituídos e que as cenas usam créditos. **[Essencial]**
+- O sistema deve informar, antes do clique, que os vídeos atuais vão para a pasta `SEMANA-ANTERIOR` e que a geração usa créditos. **[Essencial]**
 - O sistema deve impedir uma nova semana enquanto a atual estiver em criação. **[Essencial]**
 - O usuário deve conseguir refazer só o vídeo que falhou, com o mesmo texto e o mesmo número. **[Essencial]**
 - O sistema deve continuar os vídeos que estavam na fila depois de reiniciar o servidor. **[Essencial]**
@@ -208,17 +208,31 @@ A marca "ainda não atendido" indica o requisito Previsto ou Sugestão que cobre
 
 ## 10. Funcionalidade: Cenas dos vídeos narrados
 
-### HU21: Ver cenas reais que acompanham a fala
-Implementada no código, ainda sem prova com um vídeo completo.
-
-- O sistema deve escolher um termo de busca para cada trecho da fala e montar as cenas na mesma ordem. **[Essencial]**
+### HU21: Ver cenas animadas que acompanham a fala
+- O sistema deve dividir a fala em cenas de 2,5 a 6 segundos, na mesma ordem, e escolher um desenho para cada uma. **[Essencial]**
+- O sistema não deve repetir o mesmo desenho em duas cenas seguidas. **[Essencial]**
+- O sistema deve terminar o vídeo com a cena do convite. **[Essencial]**
 - O sistema deve entregar o vídeo em 1080x1920. **[Essencial]**
 - O sistema deve mostrar na legenda o texto do roteiro, com a palavra falada em destaque, mesmo quando a fala for reconhecida com outra grafia. **[Essencial]**
-- O sistema deve entregar a voz sem reverb e em volume constante. **[Essencial]**
-- O sistema deve informar o motivo quando o motor de vídeo não responder, não conseguir as cenas ou não terminar a montagem. **[Essencial]**
+- O sistema deve recusar um vídeo incompleto ou com desenho reprovado na verificação, e informar o motivo. **[Essencial]**
 - O usuário deve conseguir tentar de novo depois da falha. **[Essencial]**
-- O sistema deve recusar um vídeo incompleto do motor, sem marcá-lo como pronto. **[Essencial]**
-- O sistema deve buscar no Coverr a cena que o Pixabay não tiver. **[Essencial]**
-- O sistema deve mostrar o crédito a publicar quando o vídeo tiver cenas do Coverr. **[Essencial]**
-- O sistema deve enviar ao Pixabay e ao Coverr só os termos de busca. **[Essencial]**
-- O sistema deve informar, na etapa atual, que as cenas estão sendo buscadas e montadas. **[Não essencial]**
+- O sistema deve informar, na etapa atual, que as cenas estão sendo desenhadas e animadas. **[Não essencial]**
+
+### HU23: Ouvir uma narração com emoção, efeitos e música
+- O sistema deve variar o tom e o ritmo conforme a emoção de cada frase, sem tremor. **[Essencial]**
+- O sistema deve entregar a voz limpa, em volume constante e com pausas de acordo com a pontuação. **[Essencial]**
+- O sistema deve tocar cada efeito no tempo do movimento da tela e abaixá-lo sob a fala. **[Essencial]**
+- O sistema deve escolher a música pelo clima do tema, sem repetir as sete últimas quando houver outra opção. **[Não essencial]**
+- O sistema deve mostrar o crédito a publicar quando o vídeo tiver música do Coverr. **[Essencial]**
+- O sistema deve entregar o vídeo sem música e avisar quando o Coverr não responder. **[Essencial]**
+- O sistema não deve enviar nada do roteiro ao Coverr. **[Essencial]**
+
+## 11. Funcionalidade: Produção automática
+
+### HU22: Receber a semana pronta para conferir
+- O operador deve conseguir ligar e desligar a produção automática, que começa desligada. **[Essencial]**
+- O sistema deve esperar o arquivo parar de mudar antes de começar. **[Essencial]**
+- O sistema deve usar os sete primeiros roteiros válidos, na ordem do arquivo. **[Essencial]**
+- O sistema deve criar uma leva por semana e nunca repetir o mesmo conteúdo. **[Essencial]**
+- O sistema deve refazer uma vez, sozinho, o vídeo que falhar. **[Essencial]**
+- O sistema deve avisar na página quando a produção automática estiver ligada ou o arquivo mudar depois dela. **[Não essencial]**

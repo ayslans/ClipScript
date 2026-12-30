@@ -2,6 +2,8 @@
 
 > **Mudança posterior, prevalece sobre o texto abaixo:** o Pexels saiu. O ClipScript busca cada cena no Pixabay e, na falta, no Coverr, corta em 1080x1920 e entrega ao motor, que só monta. O motor aceita uma única fonte por vídeo e só usa vídeos verticais do Pixabay, por isso a busca saiu dele.
 
+> **Substituído em 2026-12-30** por [vídeos animados por código](2026-12-30-esteira-de-videos-animados-design.md). O motor e os bancos de cenas saíram do projeto.
+
 ## Intenção
 
 O usuário cria vídeos a partir de roteiros prontos. Hoje a tela é um fundo fixo com ícone e título, e a voz sai com reverb alto e volume baixo. Os vídeos passam a ter cenas reais, no estilo do MoneyPrinterTurbo (o "motor"), com a voz do usuário limpa e em volume adequado.

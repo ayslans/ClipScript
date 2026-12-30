@@ -271,13 +271,15 @@ Origem: `backend/app/agent/tools/scene_renderer.py`. O desenho é feito em Pytho
 
 ### Vídeos narrados: link e roteiros da semana
 
-As cenas são vídeos do Pixabay e do Coverr, montados pelo motor. O ClipScript só desenha a legenda. Origem: `backend/app/agent/tools/scene_renderer.py`.
+As cenas são desenhos SVG animados por código, no estilo da Vórtex AI. Origem: `backend/app/agent/drawings/`.
 
 | Elemento | Valor |
 |---|---|
 | Quadro | 1080 x 1920 px, 30 quadros por segundo |
-| Cenas | Vídeo real em tela cheia, na ordem da fala, sem título nem ícone |
-| Legenda | Igual à da entrada de áudio, com contorno `#0F172A` de 8 px |
+| Cenas | 12 desenhos, de 2,5 a 6 s, com título em duas linhas no alto; o último é sempre o convite |
+| Cores | Roxo `#7C5CFF`, laranja `#FF6C37`, azul `#2F6BFF`, contorno `#14123A`, destaque `#FFD23F` |
+| Trocas de cena | Deslize, círculo e mergulho, em rodízio |
+| Legenda | `Inter` 900, até quatro palavras por grupo, contorno escuro e palavra falada sobre faixa laranja |
 
 ### Entrada de vídeo gravado
 

@@ -14,6 +14,7 @@ from app.core.errors import UserError
 logger = logging.getLogger("uvicorn.error")
 
 WEEK_FILE = "SEMANANEWROTEIROCOMPLETO.md"
+TEST_FILE = "NEW.md"  # só para testes: não mexe nos vídeos da semana
 WEEK_SIZE = 7
 ARCHIVE = "SEMANA-ANTERIOR"
 MAX_FILE_BYTES = 1_000_000
@@ -39,18 +40,22 @@ def video_name(slot: int) -> str:
     return f"SEMANANEW{slot}.mp4"
 
 
-def read_week_file() -> str:
+def read_scripts_file(name: str) -> str:
     with _open_folder() as folder:
-        path = folder / WEEK_FILE
+        path = folder / name
         if not path.is_file():
-            raise UserError(f"Coloque o arquivo {WEEK_FILE} na pasta do Google Drive.")
+            raise UserError(f"Coloque o arquivo {name} na pasta do Google Drive.")
         if path.stat().st_size > MAX_FILE_BYTES:
-            raise UserError(f"O arquivo {WEEK_FILE} é grande demais.")
+            raise UserError(f"O arquivo {name} é grande demais.")
         content = path.read_bytes()
     try:
         return content.decode("utf-8")
     except UnicodeDecodeError as error:
-        raise UserError(f"O arquivo {WEEK_FILE} precisa estar em UTF-8.") from error
+        raise UserError(f"O arquivo {name} precisa estar em UTF-8.") from error
+
+
+def read_week_file() -> str:
+    return read_scripts_file(WEEK_FILE)
 
 
 def archive_week() -> None:
@@ -71,15 +76,19 @@ def archive_week() -> None:
         marker.unlink()
 
 
-def save_week_video(video: Path, slot: int) -> None:
+def save_video(video: Path, name: str) -> None:
     if not video.is_file():
         raise UserError("O arquivo do vídeo não está mais no computador.")
     with _open_folder() as folder:
-        partial = folder / f"{video_name(slot)}.part"
+        partial = folder / f"{name}.part"
         try:
             # copy2 falharia: a pasta do Windows não aceita as permissões do Linux.
             shutil.copyfile(video, partial)
-            os.replace(partial, folder / video_name(slot))
+            os.replace(partial, folder / name)
         except OSError:
             partial.unlink(missing_ok=True)
             raise
+
+
+def save_week_video(video: Path, slot: int) -> None:
+    save_video(video, video_name(slot))
