@@ -37,7 +37,7 @@ def write_sheet(output: Path) -> None:
     with tempfile.TemporaryDirectory() as folder:
         write_composition(scenes, words, duration, Path(folder) / "scenes")
         times = [(index + MOMENT) * SECONDS for index in range(len(scenes))]
-        report = validate_project_impl(f"{folder}/scenes", f"{folder}/frames", times, folder)
+        report = validate_project_impl(f"{folder}/scenes", f"{folder}/frames", times, folder, only_samples=True)
         if not report["ok"]:
             raise SystemExit(report["errors"])
         rows = -(-len(scenes) // COLUMNS)

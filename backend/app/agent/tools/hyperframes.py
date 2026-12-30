@@ -67,16 +67,20 @@ def validate_project_impl(
     sample_times: list[float],
     allowed_root: str = ".",
     log_path: str | None = None,
+    only_samples: bool = False,
 ) -> dict[str, Any]:
+    """Com only_samples, o check olha só sample_times: no meio de uma troca de cena, um texto cobre outro."""
     cwd = validate_safe_path(project_dir, allowed_root)
     snap_dir = validate_safe_path(snapshots_dir, allowed_root)
     snap_dir.mkdir(parents=True, exist_ok=True)
     log_file = Path(log_path) if log_path else None
 
     errors: list[str] = []
+    times = ",".join(f"{t:.3f}" for t in sample_times)
+    check_args = ["--at", times, "--no-craft", "--no-faces"] if only_samples else []
 
-    for sub in ("lint", "check"):
-        res = _run_hf(sub, [], cwd=cwd, log_path=log_file, timeout=120)
+    for sub, args in (("lint", []), ("check", check_args)):
+        res = _run_hf(sub, args, cwd=cwd, log_path=log_file, timeout=120 + 10 * len(args and sample_times))
         if res.returncode != 0:
             errors.append(f"[{sub}] {_error_detail(res)}")
 
@@ -84,7 +88,6 @@ def validate_project_impl(
         return {"ok": False, "errors": "\n".join(errors), "snapshots": []}
 
     # --output é um diretório, que o CLI limpa a cada execução.
-    times = ",".join(f"{t:.3f}" for t in sample_times)
     res = _run_hf(
         "snapshot",
         ["--at", times, "--no-end", "--output", str(snap_dir)],

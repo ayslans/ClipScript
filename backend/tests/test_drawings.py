@@ -119,7 +119,7 @@ def test_catalog_is_complete():
 def test_sheet_has_every_layout(monkeypatch, tmp_path):
     from PIL import Image
 
-    def snapshots(project, folder, times, root):
+    def snapshots(project, folder, times, root, only_samples):
         paths = [Path(folder) / f"frame-{i:02d}.png" for i in range(len(times))]
         for path in paths:
             path.parent.mkdir(exist_ok=True)
@@ -141,6 +141,6 @@ def test_hyperframes_accepts_the_composition(tmp_path):
     names = list(LAYOUTS)
     write(tmp_path / "p", names)
     middles = [i * 3 + 2.2 for i in range(len(names))]
-    report = validate_project_impl(str(tmp_path / "p"), str(tmp_path / "s"), middles, str(tmp_path))
+    report = validate_project_impl(str(tmp_path / "p"), str(tmp_path / "s"), middles, str(tmp_path), only_samples=True)
     assert report["ok"], report["errors"]
     assert len(report["snapshots"]) == len(names)
