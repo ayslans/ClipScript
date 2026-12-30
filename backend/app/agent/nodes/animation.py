@@ -1,22 +1,34 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import time
 from pathlib import Path
 from typing import Any
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
+from app.agent.drawings.composition import write_composition
 from app.agent.drawings.layouts import LAYOUTS, SceneChoice
 from app.agent.llm import get_llm
 from app.agent.nodes.narration import _transcript_words
+from app.agent.nodes.sound import tracks_dir
 from app.agent.schemas import AnimationPlan
 from app.agent.state import PipelineState
+from app.agent.tools.effects import mix_sound_impl
+from app.agent.tools.ffmpeg import inspect_media_impl, mux_sound_impl
+from app.agent.tools.hyperframes import render_project_impl, validate_project_impl
+from app.agent.tools.music import CREDIT, fetch_music_impl
+from app.agent.tools.voice import release_models
 from app.core.errors import UserError
 
 MIN_SCENE, IDEAL_SCENE, MAX_SCENE = 2.5, 4.0, 6.0  # segundos
 MAX_TOP, MAX_BOTTOM, MAX_LABEL = 18, 14, 24  # caracteres
 LAST_LAYOUT = "dm"
+SETTLED = 0.72  # fração da cena em que tudo já entrou
+RENDER_SECONDS = 25  # por segundo de vídeo; o medido foi 9
+MAX_DURATION_GAP = 0.5  # segundos
 
 Chunk = tuple[float, float, str]
 PlannedChunk = tuple[float, float, SceneChoice]
@@ -136,3 +148,42 @@ def plan_animation_node(state: PipelineState) -> dict[str, Any]:
     ]
     path.write_text(json.dumps(scenes, ensure_ascii=False, indent=2), encoding="utf-8")
     return {"animation_path": str(path)}
+
+
+def animate_node(state: PipelineState) -> dict[str, Any]:
+    """Desenha e anima as cenas, junta voz, efeitos e música e só então publica o arquivo final."""
+    root, log_path = state["root_dir"], state["log_path"]
+    duration = state["metadata"]["duration"]
+    output, intermediate = Path(state["job_dir"]) / "output", Path(state["job_dir"]) / "intermediate"
+    final_mp4, credit, no_music = (output / name for name in ("output_final.mp4", "creditos.txt", "sem_musica.txt"))
+    output.mkdir(parents=True, exist_ok=True)
+    # Se algo falhar, o vídeo de uma execução anterior não pode passar por novo.
+    for old in (final_mp4, credit, no_music):
+        old.unlink(missing_ok=True)
+
+    # Os modelos de voz e o Chromium não cabem juntos na memória.
+    release_models()
+    transcript = json.loads(Path(state["transcript_path"]).read_text(encoding="utf-8"))
+    scenes = read_scenes(state["animation_path"])
+    motions = write_composition(scenes, _transcript_words(transcript), duration, Path(state["scenes_dir"]))
+    samples = [start + (end - start) * SETTLED for start, end, _ in scenes]
+    report = validate_project_impl(
+        state["scenes_dir"], str(intermediate / "quadros"), samples, root, log_path, only_samples=True
+    )
+    if not report["ok"]:  # o detalhe já está no pipeline.log
+        raise UserError("O desenho das cenas não passou na verificação. Tente de novo.")
+    raw_mp4 = str(output / "render_raw.mp4")
+    timeout = max(900, round(duration * RENDER_SECONDS))
+    render_project_impl(state["scenes_dir"], raw_mp4, root, log_path, timeout=timeout)
+
+    music = fetch_music_impl(state["mood"], duration, tracks_dir(state), time.time())
+    sound_wav, partial_mp4 = str(intermediate / "som.wav"), str(output / "output_partial.mp4")
+    mix_sound_impl(state["voice_path"], motions, music, duration, sound_wav, root)
+    mux_sound_impl(raw_mp4, sound_wav, partial_mp4, root, log_path)
+    lengths = [inspect_media_impl(path, root, log_path) for path in (raw_mp4, partial_mp4)]
+    is_complete = lengths[1]["has_video"] and lengths[1]["has_audio"]
+    if not is_complete or any(abs(info["duration"] - duration) > MAX_DURATION_GAP for info in lengths):
+        raise UserError("O vídeo saiu incompleto. Tente de novo.")
+    (credit if music else no_music).write_text(CREDIT if music else "", encoding="utf-8")
+    os.replace(partial_mp4, final_mp4)
+    return {"output_video_path": str(final_mp4), "status": "completed"}

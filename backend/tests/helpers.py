@@ -1,3 +1,4 @@
+import re
 import subprocess
 import time
 from contextlib import contextmanager
@@ -6,8 +7,9 @@ from pathlib import Path
 import jwt
 from fastapi.testclient import TestClient
 
-from app.agent import runner
-from app.agent.nodes import footage
+from app.agent import runner, schemas
+from app.agent.drawings.layouts import LAYOUTS
+from app.agent.nodes import animation, footage
 from app.main import create_app
 from app.services import job_queue
 
@@ -63,6 +65,52 @@ def fake_answers(monkeypatch, module, *answers):
 
     monkeypatch.setattr(module, "get_llm", FakeLLM)
     return asked
+
+
+def fake_animation(monkeypatch, seconds, validation=None):
+    """A IA escolhe cenas válidas e o HyperFrames grava um vídeo preto e mudo; devolve as chamadas, em ordem."""
+    calls = []
+
+    class FakeLLM:
+        def with_structured_output(self, schema):
+            return self
+
+        def invoke(self, messages):
+            count = len(re.findall(r"^\d+: ", messages[1].content, re.MULTILINE))
+            layouts = [*(("acumulo", "confusao")[index % 2] for index in range(count - 1)), "dm"]
+            return schemas.AnimationPlan(scenes=[scene_choice(index, name) for index, name in enumerate(layouts)])
+
+    def validate(project_dir, snapshots_dir, sample_times, allowed_root, log_path, only_samples):
+        calls.append(("validate", sample_times))
+        return validation or {"ok": True, "errors": "", "snapshots": []}
+
+    def render(project_dir, output_mp4, allowed_root, log_path, timeout):
+        calls.append(("render", timeout))
+        assert (Path(project_dir) / "index.html").is_file()
+        source = ["-f", "lavfi", "-i", f"color=black:s=1080x1920:r=5:d={seconds}"]
+        subprocess.run(["ffmpeg", "-v", "error", "-y", *source, "-preset", "ultrafast", output_mp4], check=True)
+        return output_mp4
+
+    monkeypatch.setattr(animation, "get_llm", FakeLLM)
+    monkeypatch.setattr(animation, "validate_project_impl", validate)
+    monkeypatch.setattr(animation, "render_project_impl", render)
+    monkeypatch.setattr(animation, "release_models", lambda: calls.append(("release", None)))
+    monkeypatch.setattr(runner, "wait_until_idle", lambda: None)
+    return calls
+
+
+def scene_choice(index, layout, **changes):
+    drawing = LAYOUTS[layout]
+    values = {
+        "index": index,
+        "layout": layout,
+        "title_top": "MENOS",
+        "title_bottom": "TAREFAS",
+        "labels": ["Texto curto"] * drawing.labels,
+        "color": "roxo",
+        "cast": ["curto"] * drawing.people,
+    }
+    return schemas.PlannedScene(**{**values, **changes})
 
 
 def fake_footage(monkeypatch, seconds, on_call=lambda: None, source="pixabay"):

@@ -1,12 +1,15 @@
 import itertools
 import json
+import subprocess
 
 import pytest
-from helpers import fake_answers
+from helpers import fake_animation, fake_answers
+from helpers import scene_choice as choice
 
 from app.agent import schemas
 from app.agent.drawings.layouts import LAYOUTS
 from app.agent.nodes import animation
+from app.agent.tools.ffmpeg import inspect_media_impl
 from app.core.errors import UserError
 
 
@@ -17,20 +20,6 @@ def spoken(duration, step=0.4, ends=()):
         {"word": "fim." if round(start + step, 2) in ends else "palavra", "start": start, "end": start + step - 0.05}
         for start in starts
     ]
-
-
-def choice(index, layout, **changes):
-    drawing = LAYOUTS[layout]
-    values = {
-        "index": index,
-        "layout": layout,
-        "title_top": "MENOS",
-        "title_bottom": "TAREFAS",
-        "labels": ["Texto curto"] * drawing.labels,
-        "color": "roxo",
-        "cast": ["curto"] * drawing.people,
-    }
-    return schemas.PlannedScene(**{**values, **changes})
 
 
 CHUNKS = [(0.0, 4.0, "Um."), (4.0, 8.0, "Dois."), (8.0, 12.0, "Três.")]
@@ -120,3 +109,87 @@ def test_bad_plan_is_asked_again_with_the_problems(monkeypatch, tmp_path):
     fake_answers(monkeypatch, animation, bad, bad)
     with pytest.raises(UserError, match="não montou cenas válidas"):
         animation.plan_animation_node(state)
+
+
+@pytest.fixture
+def ready(tmp_path):
+    """Job com fala, voz pronta e cenas escolhidas; devolve o estado para `duration` segundos."""
+
+    def build(duration):
+        state = animation_state(tmp_path, duration)
+        voice = tmp_path / "intermediate" / "voz.wav"
+        tone = ["-f", "lavfi", "-i", f"sine=220:d={duration}"]
+        subprocess.run(["ffmpeg", "-v", "error", *tone, "-ar", "48000", str(voice)], check=True)
+        chunks = animation.split_scenes(spoken(duration, ends=(4.0, 8.0)), duration)
+        names = [*(("passos", "tempo")[index % 2] for index in range(len(chunks) - 1)), "dm"]
+        scenes = [
+            {"start": start, "end": end, "choice": choice(index, name).model_dump()}
+            for index, ((start, end, _), name) in enumerate(zip(chunks, names, strict=True))
+        ]
+        path = tmp_path / "intermediate" / "cenas.json"
+        path.write_text(json.dumps(scenes), encoding="utf-8")
+        return {
+            **state,
+            "root_dir": str(tmp_path),
+            "scenes_dir": str(tmp_path / "scenes"),
+            "log_path": str(tmp_path / "intermediate" / "pipeline.log"),
+            "voice_path": str(voice),
+            "animation_path": str(path),
+            "mood": "",
+        }
+
+    return build
+
+
+def test_animate_writes_the_final_video(monkeypatch, tmp_path, ready):
+    fake_animation(monkeypatch, 5)
+    result = animation.animate_node(ready(5))
+    final = tmp_path / "output" / "output_final.mp4"
+    assert result == {"output_video_path": str(final), "status": "completed"}
+    info = inspect_media_impl(str(final), str(tmp_path))
+    assert (info["width"], info["height"], info["has_audio"]) == (1080, 1920, True)
+    assert info["duration"] == pytest.approx(5, abs=0.5)
+
+
+def test_models_are_released_before_rendering(monkeypatch, ready):
+    calls = fake_animation(monkeypatch, 5)
+    animation.animate_node(ready(5))
+    assert [name for name, _ in calls] == ["release", "validate", "render"]
+
+
+@pytest.mark.parametrize("gap", [-0.8, 0.8])
+def test_incomplete_video_is_refused(monkeypatch, tmp_path, ready, gap):
+    fake_animation(monkeypatch, 5 + gap)
+    with pytest.raises(UserError, match="O vídeo saiu incompleto. Tente de novo."):
+        animation.animate_node(ready(5))
+    assert not (tmp_path / "output" / "output_final.mp4").exists()
+
+
+def test_rejected_drawing_fails_with_a_reason(monkeypatch, tmp_path, ready):
+    calls = fake_animation(monkeypatch, 5, validation={"ok": False, "errors": "texto coberto", "snapshots": []})
+    (tmp_path / "output").mkdir()
+    for name in ("output_final.mp4", "creditos.txt"):
+        (tmp_path / "output" / name).write_text("antigo", encoding="utf-8")
+    with pytest.raises(UserError, match="O desenho das cenas não passou na verificação"):
+        animation.animate_node(ready(5))
+    assert not list((tmp_path / "output").iterdir())
+    assert "render" not in dict(calls)
+
+
+@pytest.mark.parametrize(("duration", "timeout"), [(10, 900), (120, 3000)])
+def test_long_video_gets_more_time(monkeypatch, ready, duration, timeout):
+    calls = fake_animation(monkeypatch, duration)
+    animation.animate_node(ready(duration))
+    assert dict(calls)["render"] == timeout
+
+
+@pytest.mark.parametrize("has_music", [True, False])
+def test_music_writes_the_credit(monkeypatch, tmp_path, ready, has_music):
+    fake_animation(monkeypatch, 5)
+    state = ready(5)
+    music = state["voice_path"] if has_music else None
+    monkeypatch.setattr(animation, "fetch_music_impl", lambda *args: music)
+    animation.animate_node(state)
+    credit, warning = (tmp_path / "output" / name for name in ("creditos.txt", "sem_musica.txt"))
+    assert (credit.is_file(), warning.is_file()) == (has_music, not has_music)
+    assert not has_music or credit.read_text(encoding="utf-8") == "Videos by Coverr (coverr.co)"

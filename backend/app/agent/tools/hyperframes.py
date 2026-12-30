@@ -109,6 +109,7 @@ def render_project_impl(
     output_mp4: str,
     allowed_root: str = ".",
     log_path: str | None = None,
+    timeout: int = 900,
 ) -> str:
     cwd = validate_safe_path(project_dir, allowed_root)
     out = validate_safe_path(output_mp4, allowed_root)
@@ -119,7 +120,7 @@ def render_project_impl(
         ["--output", str(out)],
         cwd=cwd,
         log_path=Path(log_path) if log_path else None,
-        timeout=900,
+        timeout=timeout,
     )
     if res.returncode != 0:
         raise RuntimeError(f"Erro na renderização HyperFrames: {_error_detail(res)}")

@@ -15,11 +15,12 @@ const LINK_STEPS = [
   ["transcribe", "Ouvindo o exemplo"],
   ["write_script", "Escrevendo o roteiro"],
   ["narrate", "Narrando com a sua voz"],
-  ["choose_terms", "Escolhendo as cenas"],
-  ["footage", "Buscando e montando as cenas"],
+  ["direct_sound", "Dando emoção à voz"],
+  ["plan_animation", "Escolhendo as cenas"],
+  ["animate", "Desenhando e animando"],
 ]
-// O roteiro da semana já vem pronto: começa na narração.
-const WEEK_STEPS = LINK_STEPS.slice(5)
+// O roteiro da semana já vem pronto: só vira fala e começa na narração.
+const WEEK_STEPS = [["prepare_speech", "Preparando a fala"], ...LINK_STEPS.slice(5)]
 
 export function JobDetail({ id }: { id: string }) {
   const { data: job } = useJob(id)

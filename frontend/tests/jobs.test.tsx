@@ -25,11 +25,11 @@ test("espera antes da primeira etapa não parece erro", async () => {
   expect(screen.queryByText(/Etapa 0/)).toBeNull()
 })
 
-test("mostra a busca das cenas como última etapa", async () => {
-  detail({ step: "footage" })
+test("mostra a animação como última etapa", async () => {
+  detail({ step: "animate" })
   renderWithQuery(<JobDetail id={job.id} />)
-  expect(await screen.findByText("Buscando e montando as cenas")).toBeVisible()
-  expect(screen.getByText(/Etapa 8 de 8/)).toBeVisible()
+  expect(await screen.findByText("Desenhando e animando")).toBeVisible()
+  expect(screen.getByText(/Etapa 9 de 9/)).toBeVisible()
 })
 
 test("vídeo pronto tem player, roteiro e download", async () => {
@@ -101,13 +101,13 @@ test("vídeo da semana mostra nome e título, com as próprias etapas", async ()
   renderWithQuery(<JobDetail id={job.id} />)
   expect(await screen.findByText("SEMANANEW0: Roteiro oito")).toBeVisible()
   expect(screen.queryByRole("link", { name: /Roteiro oito/ })).toBeNull()
-  expect(screen.getByText(/Etapa 1 de 3/)).toBeVisible()
+  expect(screen.getByText(/Etapa 2 de 5/)).toBeVisible()
 })
 
-test("vídeo por link segue com oito etapas", async () => {
+test("vídeo por link segue com nove etapas", async () => {
   detail({})
   renderWithQuery(<JobDetail id={job.id} />)
-  expect(await screen.findByText(/Etapa 6 de 8/)).toBeVisible()
+  expect(await screen.findByText(/Etapa 6 de 9/)).toBeVisible()
 })
 
 test("tentar de novo um vídeo da semana refaz só aquele número", async () => {

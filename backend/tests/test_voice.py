@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from helpers import fake_answers, fake_footage
+from helpers import fake_animation, fake_answers
 
 from app import cli
 from app.agent import graph, llm, runner, schemas
@@ -341,8 +341,6 @@ def fake_llm(monkeypatch):
                 return schemas.NarrationScript(theme="voz", text=SCRIPT)
             if self.schema is schemas.SoundPlan:
                 return schemas.SoundPlan(emotions=["animacao", "confianca"], mood="")
-            if self.schema is schemas.FootagePlan:
-                return schemas.FootagePlan(terms=[{"index": 0, "term": "desk"}])
             return schemas.ScenePlan(scenes=[{"start": 0, "title": "Sua voz", "icon": "microphone"}])
 
     monkeypatch.setattr(llm, "ChatOpenAI", lambda **_: FakeLLM())
@@ -413,7 +411,7 @@ def test_graph_from_example_to_video(monkeypatch, tmp_path):
         return shutil.copy2(example, Path(output_dir) / "input.mp4")
 
     monkeypatch.setattr(runner, "download_audio_impl", download)
-    received = fake_footage(monkeypatch, 5.8)
+    fake_animation(monkeypatch, 5.8)
     steps = []
     runner.run_job(tmp_path, "ab12cd34", "https://youtu.be/a", profile, steps.append)
 
@@ -425,16 +423,14 @@ def test_graph_from_example_to_video(monkeypatch, tmp_path):
         "write_script",
         "narrate",
         "direct_sound",
-        "choose_terms",
-        "footage",
+        "plan_animation",
+        "animate",
     ]
-    assert received == [("ab12cd34", SCRIPT, ["desk", "desk"])]
     job = next((tmp_path / "jobs").iterdir())
     info = inspect_media_impl(str(job / "output" / "output_final.mp4"), str(tmp_path))
     assert (info["width"], info["height"], info["has_audio"]) == (1080, 1920, True)
     assert info["duration"] == pytest.approx(5.8, abs=0.2)
-    assert calls == [schemas.NarrationScript, schemas.SoundPlan, schemas.FootagePlan]
-    assert not (job / "scenes").exists()
+    assert calls == [schemas.NarrationScript, schemas.SoundPlan]
 
 
 def test_route_input():
@@ -454,15 +450,14 @@ def test_graph_from_script_to_video(monkeypatch, tmp_path):
     script = tmp_path / "jobs" / "ab12cd34" / "intermediate" / "roteiro.txt"
     script.parent.mkdir(parents=True)
     script.write_text(SCRIPT, encoding="utf-8")
-    received = fake_footage(monkeypatch, 5.8)
+    fake_animation(monkeypatch, 5.8)
     steps = []
     output = runner.run_job(tmp_path, "ab12cd34", str(script), profile, steps.append)
 
-    assert steps == ["prepare_speech", "narrate", "direct_sound", "choose_terms", "footage"]
-    assert received == [("ab12cd34", SCRIPT, ["desk", "desk"])]
+    assert steps == ["prepare_speech", "narrate", "direct_sound", "plan_animation", "animate"]
     assert inspect_media_impl(output, str(tmp_path))["has_audio"]
     assert json.loads((script.parent / "narracao.json").read_text(encoding="utf-8"))["text"] == SCRIPT
-    assert calls == [schemas.SoundPlan, schemas.FootagePlan]
+    assert calls == [schemas.SoundPlan]
 
 
 @needs_ffmpeg

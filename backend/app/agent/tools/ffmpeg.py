@@ -230,6 +230,21 @@ def mux_voice_impl(
     return str(out)
 
 
+def mux_sound_impl(
+    input_mp4: str,
+    sound_wav: str,
+    output_mp4: str,
+    allowed_root: str = ".",
+    log_path: str | None = None,
+) -> str:
+    """Junta o som já mixado ao vídeo, sem filtrar nenhum dos dois."""
+    video, sound, out = (validate_safe_path(path, allowed_root) for path in (input_mp4, sound_wav, output_mp4))
+    streams = ["-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k"]
+    args = ["-y", "-i", str(video), "-i", str(sound), *streams, "-movflags", "+faststart", str(out)]
+    _run_media_cmd("ffmpeg", args, Path(log_path) if log_path else None)
+    return str(out)
+
+
 def mix_audio_ducking_impl(
     video_path: str,
     music_path: str,
