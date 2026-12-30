@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import json
 import re
 from pathlib import Path
@@ -89,7 +90,7 @@ def tremor(samples: np.ndarray) -> float:
     breaks = np.flatnonzero(np.r_[True, ~voiced[1:] | ~voiced[:-1] | (np.abs(np.diff(semitones)) >= 2), True])
     kernel = np.hanning(25) / np.hanning(25).sum()
     residue = []
-    for start, end in zip(breaks[:-1], breaks[1:], strict=True):
+    for start, end in itertools.pairwise(breaks):
         part = semitones[start:end]
         if voiced[start] and len(part) >= 24:
             trend = np.convolve(np.pad(part, 12, "reflect", reflect_type="odd"), kernel, "valid")

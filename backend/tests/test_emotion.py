@@ -87,7 +87,7 @@ def test_output_level_and_duration(tmp_path):
     assert applied
     assert inspect_media_impl(out, str(tmp_path))["duration"] == pytest.approx((SECONDS + 0.4) / TEMPO, abs=0.05)
     assert read_wav(out)[1] == 48000
-    report = subprocess.run(["ffmpeg", "-i", out, "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True)
+    report = subprocess.run(["ffmpeg", "-i", out, "-af", "ebur128", "-f", "null", "-"], capture_output=True, text=True, check=True)
     level = float(re.findall(r"I:\s+(-?[\d.]+) LUFS", report.stderr)[-1])
     assert level == pytest.approx(-16, abs=1)
 
