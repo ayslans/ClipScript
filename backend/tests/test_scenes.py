@@ -78,6 +78,7 @@ def test_pixabay_comes_first(banks, no_ffmpeg, tmp_path):
     assert fetch(tmp_path, "desk", "exam") == ["p1", "p2"]
     assert "api.coverr.co" not in hosts(calls)
     assert calls[0].url.params["key"] == PIXABAY_KEY and calls[0].url.params["safesearch"] == "true"
+    assert calls[0].url.params["video_type"] == "film"  # sem desenhos
     assert not uses_coverr(str(tmp_path / "cenas"))
 
 
@@ -114,6 +115,7 @@ def test_unusable_results_are_skipped(banks, no_ffmpeg, tmp_path):
         pixabay("curto", duration=4),
         pixabay("deitado-hd", 1920, 1080),  # ampliado ao cortar para vertical, ficaria borrado
         pixabay("sem-arquivo") | {"videos": {"large": {"url": "", "width": 0, "height": 0, "size": 0}}},
+        pixabay("tela-verde") | {"tags": "phone, Green Screen, hand"},
         {"id": "estranho"},
         None,
     ]
@@ -127,14 +129,14 @@ def test_unusable_results_are_skipped(banks, no_ffmpeg, tmp_path):
     assert fetch(tmp_path, "desk") == ["c-bom"]
 
 
-def test_vertical_beats_cropped_and_smallest_file_wins(banks, no_ffmpeg, tmp_path):
+def test_relevance_order_is_kept_and_smallest_file_wins(banks, no_ffmpeg, tmp_path):
     found, calls = banks
     found["pixabay", "desk"] = [
         pixabay("deitado", 1920, 1080, large=(3840, 2160)),
         pixabay("em-pe", 1080, 1920, large=(2160, 3840)),
     ]
-    assert fetch(tmp_path, "desk", "desk") == ["em-pe", "deitado"]
-    assert [call.url.path for call in calls[1:]] == ["/em-pe-1080.mp4", "/deitado-3840.mp4"]
+    assert fetch(tmp_path, "desk", "desk") == ["deitado", "em-pe"]
+    assert [call.url.path for call in calls[1:]] == ["/deitado-3840.mp4", "/em-pe-1080.mp4"]
 
 
 def test_repeated_terms_never_repeat_a_scene_or_a_search(banks, no_ffmpeg, tmp_path):

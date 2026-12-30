@@ -45,18 +45,17 @@ def _hits(client: httpx.Client, source: str, url: str, **request: Any) -> list[d
         return None
 
 
-def _pixabay_clip(hit: dict[str, Any]) -> tuple[bool, Clip] | None:
-    """O menor arquivo que preenche o quadro sem ampliar, e se ele é horizontal."""
+def _pixabay_clip(hit: dict[str, Any]) -> Clip | None:
+    """O menor arquivo que preenche o quadro sem ampliar."""
     try:
         files = [
-            (file["width"] * file["height"], file["width"] > file["height"], file["url"])
+            (file["width"] * file["height"], file["url"])
             for file in hit["videos"].values()
             if file["url"].startswith("https://") and file["width"] >= WIDTH and file["height"] >= HEIGHT
         ]
-        if not files or hit["duration"] < CLIP_SECONDS:
+        if not files or hit["duration"] < CLIP_SECONDS or "green screen" in hit.get("tags", "").lower():
             return None
-        _, landscape, url = min(files)
-        return landscape, Clip("pixabay", str(hit["id"]), url)
+        return Clip("pixabay", str(hit["id"]), min(files)[1])
     except (KeyError, TypeError, AttributeError):
         return None
 
@@ -69,6 +68,7 @@ def _search_pixabay(client: httpx.Client, term: str) -> list[Clip]:
         "key": os.getenv("PIXABAY_API_KEY", ""),
         "q": term[:100],
         "safesearch": "true",
+        "video_type": "film",
         "min_width": WIDTH,
         "min_height": HEIGHT,
         "per_page": 100,
@@ -76,9 +76,8 @@ def _search_pixabay(client: httpx.Client, term: str) -> list[Clip]:
     hits = _hits(client, "Pixabay", "https://pixabay.com/api/videos/", params=params)
     if hits is None:
         return []
-    # O Pixabay não filtra por orientação: os verticais vêm antes dos que serão cortados.
-    found = sorted(filter(None, map(_pixabay_clip, hits)), key=lambda item: item[0])
-    clips = [clip for _, clip in found]
+    # Na ordem do Pixabay: pôr os verticais na frente traria cenas longe do assunto.
+    clips = list(filter(None, map(_pixabay_clip, hits)))
     _pixabay_cache[term] = (time.monotonic(), clips)
     return clips
 
