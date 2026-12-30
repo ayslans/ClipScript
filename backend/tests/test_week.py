@@ -2,28 +2,11 @@ import json
 import os
 import shutil
 import threading
-import time
 
 import pytest
-from helpers import URL, fake_run, open_client, wait_for
+from helpers import NAMES, URL, fake_run, open_client, settle, wait_for, write_week
 
 from app.services.drive_folder import WEEK_FILE
-
-NAMES = ["um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove"]
-
-
-def write_week(folder, names=NAMES, extra=""):
-    blocks = [f"{index}) Roteiro {name}\nFala do roteiro {name}.\n" for index, name in enumerate(names, 1)]
-    (folder / WEEK_FILE).write_text("\n".join(blocks) + extra, encoding="utf-8")
-
-
-@pytest.fixture
-def folder(tmp_path_factory, monkeypatch):
-    path = tmp_path_factory.mktemp("drive")
-    monkeypatch.setenv("DRIVE_FOLDER", str(path))
-    monkeypatch.setattr("os.path.ismount", lambda target: True)
-    write_week(path)
-    return path
 
 
 def keys_of(client):
@@ -42,19 +25,6 @@ def videos(folder):
 
 def archived(folder):
     return sorted(path.name for path in (folder / "SEMANA-ANTERIOR").iterdir())
-
-
-def settle(client):
-    """Espera a fila esvaziar, com as novas tentativas automáticas; devolve os jobs, do primeiro ao último."""
-    deadline = time.monotonic() + 5
-    while time.monotonic() < deadline:
-        # A nova tentativa nasce logo depois de a falha aparecer: espera também o fim do job que falhou.
-        client.app.state.queue._executor.submit(lambda: None).result(5)
-        jobs = client.get("/api/jobs").json()
-        if not any(job["status"] in ("queued", "running") for job in jobs):
-            return jobs[::-1]
-        time.sleep(0.01)
-    raise AssertionError("a fila não esvaziou")
 
 
 def fail_on(name):
@@ -345,7 +315,7 @@ def test_new_week_moves_the_old_videos(client, folder, monkeypatch):
     assert {path.read_text(encoding="utf-8") for path in (folder / "SEMANA-ANTERIOR").iterdir()} == {"b"}
 
 
-def test_archive_resumes_after_a_failure(client, folder, monkeypatch, root):
+def test_archive_resumes_after_a_failure(client, folder, monkeypatch):
     fake_run(monkeypatch)
     for number in range(7):
         (folder / f"SEMANANEW{number}.mp4").write_text("desta semana", encoding="utf-8")
@@ -361,7 +331,7 @@ def test_archive_resumes_after_a_failure(client, folder, monkeypatch, root):
     monkeypatch.setattr(os, "replace", offline_on_the_fourth)
     keys = keys_of(client)[:7]
     assert client.post("/api/week", json={"keys": keys}).status_code == 409
-    assert not (root / "jobs").exists()
+    assert client.get("/api/jobs").json() == []
     monkeypatch.setattr(os, "replace", replace)
     generate(client, keys)
     settle(client)

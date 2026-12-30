@@ -100,6 +100,9 @@ export function JobDetail({ id }: { id: string }) {
           <div className="flex flex-col items-start gap-5">
             <h2 className="text-xl font-semibold">Roteiro</h2>
             <p className="max-w-prose text-lg leading-relaxed">{job.script}</p>
+            {job.rewritten && (
+              <p className="max-w-prose font-medium">Parte desta fala foi escrita pela IA. Confira antes de postar.</p>
+            )}
             {job.credit && (
               <p className="max-w-prose">
                 Ao publicar, inclua na descrição: <strong className="select-all">{job.credit}</strong>

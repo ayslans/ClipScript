@@ -12,6 +12,7 @@ from app.agent.drawings.layouts import LAYOUTS
 from app.agent.nodes import animation
 from app.main import create_app
 from app.services import job_queue
+from app.services.drive_folder import WEEK_FILE
 
 URL = "https://youtu.be/abc"
 SECRET = "segredo-de-teste-com-32-caracteres"
@@ -120,3 +121,24 @@ def wait_for(client, job_id, *statuses, seconds=5):
             return job
         time.sleep(0.01)
     raise AssertionError(f"job parado em {job}")
+
+
+NAMES = ["um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove"]
+
+
+def write_week(folder, names=NAMES, extra=""):
+    blocks = [f"{index}) Roteiro {name}\nFala do roteiro {name}.\n" for index, name in enumerate(names, 1)]
+    (folder / WEEK_FILE).write_text("\n".join(blocks) + extra, encoding="utf-8")
+
+
+def settle(client):
+    """Espera a fila esvaziar, com as novas tentativas automáticas; devolve os jobs, do primeiro ao último."""
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        # A nova tentativa nasce logo depois de a falha aparecer: espera também o fim do job que falhou.
+        client.app.state.queue._executor.submit(lambda: None).result(5)
+        jobs = client.get("/api/jobs").json()
+        if not any(job["status"] in ("queued", "running") for job in jobs):
+            return jobs[::-1]
+        time.sleep(0.01)
+    raise AssertionError("a fila não esvaziou")

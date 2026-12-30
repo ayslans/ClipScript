@@ -46,6 +46,10 @@ export function WeekScripts() {
         </p>
       )}
 
+      <div aria-live="polite">
+        {week?.notice && !problem && <p className="rounded-md bg-accent px-4 py-3 text-sm">{week.notice}</p>}
+      </div>
+
       {week && !problem && (
         <>
           <ul className="flex flex-col divide-y divide-border rounded-xl bg-card px-4 sm:px-6">
@@ -98,7 +102,7 @@ export function WeekScripts() {
             {create.error ? (
               <span className="font-medium text-destructive">{create.error.message}</span>
             ) : (
-              "A voz fala exatamente o texto mostrado. Os vídeos SEMANANEW que estão na pasta serão substituídos, e as cenas usam créditos da sua conta da OpenAI."
+              "Texto pronto é falado como está. Se o Desenvolvimento for uma orientação de produção, a IA o transforma em fala. Os vídeos atuais vão para a pasta SEMANA-ANTERIOR, e a geração usa créditos da sua conta da OpenAI."
             )}
           </p>
         </>

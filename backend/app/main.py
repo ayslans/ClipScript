@@ -12,6 +12,7 @@ from app.api import auth
 from app.api.routes import router
 from app.core.config import ROOT
 from app.core.errors import UserError
+from app.services.auto_week import AutoWeek, is_enabled
 from app.services.job_queue import JobQueue
 
 
@@ -21,7 +22,11 @@ def create_app(root: Path = ROOT) -> FastAPI:
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         queue.resume()
+        auto_week = AutoWeek(queue)
+        if is_enabled():
+            auto_week.start()
         yield
+        auto_week.stop()
         queue.shutdown()
 
     app = FastAPI(title="ClipScript", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None)

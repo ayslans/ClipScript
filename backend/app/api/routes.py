@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Request
@@ -10,9 +11,10 @@ from fastapi.responses import FileResponse
 from app.agent.tools.voice import has_voice
 from app.api.schemas import JobDetail, NewJob, Voice, Week, WeekChoice
 from app.core.errors import UserError
+from app.services.auto_week import submit_recorded, week_notice
 from app.services.drive_folder import WEEK_SIZE, read_week_file
 from app.services.job_queue import Job, JobQueue
-from app.services.week_scripts import read_scripts
+from app.services.week_scripts import WeekScript, read_scripts
 
 
 def get_queue(request: Request) -> JobQueue:
@@ -50,31 +52,41 @@ def create_job(new_job: NewJob, queue: Queue) -> Job:
     return queue.submit(new_job.url)
 
 
+def read_week() -> tuple[str, list[WeekScript]]:
+    content = read_week_file()
+    scripts = read_scripts(content)
+    if not scripts:
+        raise UserError('Nenhum roteiro encontrado. Comece cada um com uma linha "1) Título".')
+    return content, scripts
+
+
+def required_scripts(scripts: list[WeekScript]) -> int:
+    return min(WEEK_SIZE, sum(not script.problem for script in scripts))
+
+
 @router.get("/week")
-def get_week() -> Week:
+def get_week(queue: Queue) -> Week:
     try:
-        scripts = read_scripts(read_week_file())
+        content, scripts = read_week()
     except UserError as error:
         return Week(problem=str(error))
-    if not scripts:
-        return Week(problem='Nenhum roteiro encontrado. Comece cada um com uma linha "1) Título".')
-    return Week(scripts=scripts, required=min(WEEK_SIZE, sum(not script.problem for script in scripts)))
+    notice = week_notice(queue.jobs_dir, content, datetime.now(UTC))
+    return Week(scripts=scripts, required=required_scripts(scripts), notice=notice)
 
 
 @router.post("/week", status_code=202)
 def create_week(choice: WeekChoice, queue: Queue) -> list[Job]:
     if problem := queue.missing_setup():
         raise HTTPException(409, problem)
-    week = get_week()
-    if week.problem:
-        raise HTTPException(409, week.problem)
-    by_key = {script.key: script for script in week.scripts}
+    content, scripts = read_week()
+    required = required_scripts(scripts)
+    by_key = {script.key: script for script in scripts}
     if not by_key.keys() >= set(choice.keys):
         raise HTTPException(409, "O arquivo mudou. Confira os roteiros de novo.")
     chosen = [by_key[key] for key in dict.fromkeys(choice.keys)]
-    if not chosen or len(choice.keys) != len(chosen) or len(chosen) != week.required or any(s.problem for s in chosen):
-        raise HTTPException(422, f"Escolha {week.required} roteiros diferentes, sem pendências.")
-    return queue.submit_week(chosen)
+    if not chosen or len(choice.keys) != len(chosen) or len(chosen) != required or any(s.problem for s in chosen):
+        raise HTTPException(422, f"Escolha {required} roteiros diferentes, sem pendências.")
+    return submit_recorded(queue, chosen, content, datetime.now(UTC))
 
 
 @router.get("/jobs")

@@ -31,6 +31,7 @@ class Week(BaseModel):
     scripts: list[WeekScript] = []
     required: int = 0
     problem: str | None = None
+    notice: str | None = None
 
 
 class WeekChoice(BaseModel):

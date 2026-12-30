@@ -8,7 +8,7 @@ import { job, mockApi, renderWithQuery, weekJob } from "./helpers"
 
 afterEach(() => vi.useRealTimers())
 
-const detail = (changes: object) => mockApi(() => ({ body: { ...job, script: null, credit: null, without_music: false, ...changes } }))
+const detail = (changes: object) => mockApi(() => ({ body: { ...job, script: null, rewritten: false, credit: null, without_music: false, ...changes } }))
 
 test("mostra a etapa em linguagem simples", async () => {
   detail({})
@@ -49,6 +49,12 @@ test("vídeo com música do Coverr mostra o crédito a publicar", async () => {
   expect(await screen.findByText("Videos by Coverr (coverr.co)")).toBeVisible()
   expect(screen.getByText(/inclua na descrição/)).toBeVisible()
   expect(screen.queryByText(/sem música/)).toBeNull()
+})
+
+test("fala escrita pela IA pede conferência", async () => {
+  detail({ status: "completed", step: null, script: "Oi.", rewritten: true })
+  renderWithQuery(<JobDetail id={job.id} />)
+  expect(await screen.findByText("Parte desta fala foi escrita pela IA. Confira antes de postar.")).toBeVisible()
 })
 
 test("vídeo sem música explica o motivo", async () => {

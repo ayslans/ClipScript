@@ -40,7 +40,13 @@ export const jobSchema = z.object({
   created_at: z.string(),
 })
 
-export const jobDetailSchema = jobSchema.extend({ script: z.string().nullable(), credit: z.string().nullable(), without_music: z.boolean() })
+export const jobDetailSchema = jobSchema.extend({
+  script: z.string().nullable(),
+  // A IA escreveu parte da fala.
+  rewritten: z.boolean(),
+  credit: z.string().nullable(),
+  without_music: z.boolean(),
+})
 
 const noteSchema = z.object({
   word: z.string(),
@@ -59,6 +65,7 @@ export const weekSchema = z.object({
   ),
   required: z.number(),
   problem: z.string().nullable(),
+  notice: z.string().nullable(),
 })
 
 export type NewJob = z.infer<typeof newJobSchema>

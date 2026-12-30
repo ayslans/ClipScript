@@ -1,13 +1,14 @@
 import json
 
 import pytest
-from helpers import SECRET, open_client
+from helpers import SECRET, open_client, write_week
 
 
 @pytest.fixture(autouse=True)
-def no_music_service(monkeypatch):
-    """O .env do desenvolvedor traz a chave real; nenhum teste consulta o Coverr."""
+def no_real_services(monkeypatch):
+    """O .env do desenvolvedor pode trazer valores reais; nenhum teste consulta o Coverr nem produz sozinho."""
     monkeypatch.setenv("COVERR_API_KEY", "")
+    monkeypatch.setenv("PRODUCAO_AUTOMATICA", "")
 
 
 @pytest.fixture
@@ -28,3 +29,12 @@ def root(tmp_path, monkeypatch):
 def client(root):
     with open_client(root) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def folder(tmp_path_factory, monkeypatch):
+    path = tmp_path_factory.mktemp("drive")
+    monkeypatch.setenv("DRIVE_FOLDER", str(path))
+    monkeypatch.setattr("os.path.ismount", lambda target: True)
+    write_week(path)
+    return path
