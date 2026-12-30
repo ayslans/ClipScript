@@ -13,6 +13,7 @@ from app.agent.nodes.narration import (
 )
 from app.agent.nodes.overlay import generate_code_node, storyboard_node, validate_node
 from app.agent.nodes.rendering import fail_node, plan_scenes_node, render_node
+from app.agent.nodes.sound import direct_sound_node
 from app.agent.state import PipelineState
 
 
@@ -43,6 +44,7 @@ def build_video_agent_graph():
     workflow.add_node("write_script", write_script_node)
     workflow.add_node("prepare_speech", prepare_speech_node)
     workflow.add_node("narrate", narrate_node)
+    workflow.add_node("direct_sound", direct_sound_node)
     workflow.add_node("choose_terms", choose_terms_node)
     workflow.add_node("footage", footage_node)
     workflow.add_node("plan_scenes", plan_scenes_node)
@@ -58,7 +60,8 @@ def build_video_agent_graph():
     workflow.add_conditional_edges("transcribe", route_after_transcribe)
     workflow.add_edge("write_script", "narrate")
     workflow.add_edge("prepare_speech", "narrate")
-    workflow.add_edge("narrate", "choose_terms")
+    workflow.add_edge("narrate", "direct_sound")
+    workflow.add_edge("direct_sound", "choose_terms")
     workflow.add_edge("choose_terms", "footage")
     workflow.add_edge("footage", END)
     workflow.add_edge("plan_scenes", "render")

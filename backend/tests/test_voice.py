@@ -10,7 +10,7 @@ from helpers import fake_footage
 
 from app import cli
 from app.agent import graph, llm, runner, schemas
-from app.agent.nodes import audio, narration
+from app.agent.nodes import audio, narration, sound
 from app.agent.tools import voice as voice_tool
 from app.agent.tools import whisper
 from app.agent.tools.ffmpeg import inspect_media_impl
@@ -338,6 +338,8 @@ def fake_llm(monkeypatch):
             calls.append(self.schema)
             if self.schema is schemas.NarrationScript:
                 return schemas.NarrationScript(theme="voz", text=SCRIPT)
+            if self.schema is schemas.SoundPlan:
+                return schemas.SoundPlan(emotions=["animacao", "confianca"], mood="")
             if self.schema is schemas.FootagePlan:
                 return schemas.FootagePlan(terms=[{"index": 0, "term": "desk"}])
             return schemas.ScenePlan(scenes=[{"start": 0, "title": "Sua voz", "icon": "microphone"}])
@@ -421,6 +423,7 @@ def test_graph_from_example_to_video(monkeypatch, tmp_path):
         "transcribe",
         "write_script",
         "narrate",
+        "direct_sound",
         "choose_terms",
         "footage",
     ]
@@ -429,7 +432,7 @@ def test_graph_from_example_to_video(monkeypatch, tmp_path):
     info = inspect_media_impl(str(job / "output" / "output_final.mp4"), str(tmp_path))
     assert (info["width"], info["height"], info["has_audio"]) == (1080, 1920, True)
     assert info["duration"] == pytest.approx(5.8, abs=0.2)
-    assert calls == [schemas.NarrationScript, schemas.FootagePlan]
+    assert calls == [schemas.NarrationScript, schemas.SoundPlan, schemas.FootagePlan]
     assert not (job / "scenes").exists()
 
 
@@ -454,11 +457,11 @@ def test_graph_from_script_to_video(monkeypatch, tmp_path):
     steps = []
     output = runner.run_job(tmp_path, "ab12cd34", str(script), profile, steps.append)
 
-    assert steps == ["prepare_speech", "narrate", "choose_terms", "footage"]
+    assert steps == ["prepare_speech", "narrate", "direct_sound", "choose_terms", "footage"]
     assert received == [("ab12cd34", SCRIPT, ["desk", "desk"])]
     assert inspect_media_impl(output, str(tmp_path))["has_audio"]
     assert json.loads((script.parent / "narracao.json").read_text(encoding="utf-8"))["text"] == SCRIPT
-    assert calls == [schemas.FootagePlan]
+    assert calls == [schemas.SoundPlan, schemas.FootagePlan]
 
 
 @needs_ffmpeg
@@ -566,3 +569,35 @@ def test_script_without_parts_skips_the_llm(monkeypatch, tmp_path):
     (tmp_path / "intermediate" / "partes.json").unlink()
     monkeypatch.setattr(narration, "get_llm", lambda: pytest.fail("chamou o LLM"))
     assert narration.prepare_speech_node(state) == {}
+
+
+def sound_state(monkeypatch, tmp_path):
+    folder = tmp_path / "intermediate"
+    folder.mkdir()
+    words = [{"word": w, "start": i * 0.2, "end": i * 0.2 + 0.2} for i, w in enumerate(SCRIPT.split())]
+    (folder / "narracao.json").write_text(json.dumps({"duration": 4, "segments": [{"words": words}]}), encoding="utf-8")
+    used = []
+    monkeypatch.setattr(sound, "finish_voice_impl", lambda wav, words, emotions, *args: used.append(emotions))
+    return used, {
+        "job_dir": str(tmp_path),
+        "root_dir": str(tmp_path),
+        "audio_clean_path": str(folder / "narracao.wav"),
+        "transcript_path": str(folder / "narracao.json"),
+        "log_path": str(folder / "pipeline.log"),
+    }
+
+
+def test_sound_plan_is_asked_again_once(monkeypatch, tmp_path):
+    _, state = sound_state(monkeypatch, tmp_path)
+    wrong, right = (schemas.SoundPlan(emotions=names, mood="") for names in (["animacao"], ["animacao"] * 2))
+    asked = fake_answers(monkeypatch, sound, wrong, right)
+    result = sound.direct_sound_node(state)
+    assert result == {"voice_path": str(tmp_path / "intermediate" / "voz.wav"), "mood": ""}
+    assert len(asked) == 2
+
+
+def test_wrong_plan_twice_uses_confidence(monkeypatch, tmp_path):
+    used, state = sound_state(monkeypatch, tmp_path)
+    fake_answers(monkeypatch, sound, *[schemas.SoundPlan(emotions=[], mood="")] * 2)
+    sound.direct_sound_node(state)
+    assert set(used[0]) == {"confianca"}

@@ -50,6 +50,8 @@ def run_job(
         "audio_clean_path": "",
         "transcript_path": "",
         "script_path": script_path,
+        "voice_path": "",
+        "mood": "",
         "storyboard_path": "",
         "footage_terms": [],
         "attempt": 0,

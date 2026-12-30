@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.agent.tools.emotion import Emotion
 from app.agent.tools.scene_renderer import ICONS
 
 
@@ -49,6 +50,11 @@ class SpeechCheck(BaseModel):
         description="Verdadeiro se o trecho orienta quem produz o vídeo, em vez de ser a fala do narrador."
     )
     spoken: str = Field(description="A fala que substitui o trecho; vazia quando is_direction é falso.")
+
+
+class SoundPlan(BaseModel):
+    emotions: list[Emotion] = Field(description="Uma emoção por frase, na ordem das frases.")
+    mood: str = Field(description="Clima da música de fundo.")
 
 
 class FootageTerm(BaseModel):
