@@ -4,6 +4,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.agent.drawings.layouts import LAYOUTS, SceneChoice
 from app.agent.tools.emotion import Emotion
 from app.agent.tools.scene_renderer import ICONS
 
@@ -55,6 +56,14 @@ class SpeechCheck(BaseModel):
 class SoundPlan(BaseModel):
     emotions: list[Emotion] = Field(description="Uma emoção por frase, na ordem das frases.")
     mood: str = Field(description="Clima da música de fundo.")
+
+
+class PlannedScene(SceneChoice):
+    layout: Literal[*LAYOUTS] = Field(description="Nome do desenho.")
+
+
+class AnimationPlan(BaseModel):
+    scenes: list[PlannedScene]
 
 
 class FootageTerm(BaseModel):

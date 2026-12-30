@@ -6,7 +6,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
-from helpers import fake_footage
+from helpers import fake_answers, fake_footage
 
 from app import cli
 from app.agent import graph, llm, runner, schemas
@@ -515,22 +515,6 @@ def speech_state(tmp_path, development="Mostre uma mesa cheia de papéis."):
     parts = {"hook": HOOK, "development": development, "cta": CTA}
     (folder / "partes.json").write_text(json.dumps(parts), encoding="utf-8")
     return {"job_dir": str(tmp_path), "script_path": str(folder / "roteiro.txt")}
-
-
-def fake_answers(monkeypatch, module, *answers):
-    """O LLM devolve uma resposta por chamada; a lista guarda o texto de cada pedido."""
-    asked, queue = [], list(answers)
-
-    class FakeLLM:
-        def with_structured_output(self, schema):
-            return self
-
-        def invoke(self, messages):
-            asked.append("\n".join(message.content for message in messages))
-            return queue.pop(0)
-
-    monkeypatch.setattr(module, "get_llm", FakeLLM)
-    return asked
 
 
 def speech(spoken, is_direction=True):

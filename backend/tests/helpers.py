@@ -49,6 +49,22 @@ def fake_run(monkeypatch, body=lambda job_dir, on_step: None):
     return calls
 
 
+def fake_answers(monkeypatch, module, *answers):
+    """O LLM devolve uma resposta por chamada; a lista guarda o texto de cada pedido."""
+    asked, queue = [], list(answers)
+
+    class FakeLLM:
+        def with_structured_output(self, schema):
+            return self
+
+        def invoke(self, messages):
+            asked.append("\n".join(message.content for message in messages))
+            return queue.pop(0)
+
+    monkeypatch.setattr(module, "get_llm", FakeLLM)
+    return asked
+
+
 def fake_footage(monkeypatch, seconds, on_call=lambda: None, source="pixabay"):
     """O motor grava cenas pretas com um tom; devolve os pedidos recebidos, com os termos buscados."""
     calls = []

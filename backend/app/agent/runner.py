@@ -52,6 +52,7 @@ def run_job(
         "script_path": script_path,
         "voice_path": "",
         "mood": "",
+        "animation_path": "",
         "storyboard_path": "",
         "footage_terms": [],
         "attempt": 0,

@@ -19,6 +19,7 @@ class PipelineState(TypedDict):
     script_path: str
     voice_path: str
     mood: str
+    animation_path: str
     storyboard_path: str
     footage_terms: list[str]
     attempt: int
