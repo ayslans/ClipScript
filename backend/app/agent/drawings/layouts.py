@@ -11,11 +11,17 @@ from pydantic import BaseModel, Field
 from app.agent.drawings.pieces import (
     BLUE,
     GREEN,
+    NAVY,
     ORANGE,
     PURPLE,
     WHITE,
     YELLOW,
+    S,
+    block,
+    bubble,
     burst,
+    calendar,
+    card,
     city,
     clock,
     confetti,
@@ -24,15 +30,19 @@ from app.agent.drawings.pieces import (
     floor,
     group,
     laptop,
+    magnifier,
+    message,
     panel,
     particles,
     person,
+    phone,
     pile,
     preview,
     ring,
     robot,
     shadow,
     sheet,
+    side_split,
     sparks,
     title,
 )
@@ -250,6 +260,168 @@ def draw_decision(choice: SceneChoice, prefix: str, seconds: float) -> Drawing:
     return stage.finish(middle, front, slam=0.6)
 
 
+def draw_pile_up(choice: SceneChoice, prefix: str, seconds: float) -> Drawing:
+    stage = Stage(choice, prefix, seconds)
+    middle = group(clock(stage.id("clock")), 540, 830, 0.52, stage.id("clock-body"))
+    front = stage.person("ana", 540, 1130, 1.12, 0, mouth="worried") + floor(stage.palette.floor, 1420)
+    for index, (x, count, scale) in enumerate(((130, 19, 1.1), (955, 21, 1.1), (300, 11, 1), (790, 12, 1))):
+        front += group(pile(stage.id(f"pile{index}"), count), x, 1430 + 14 * (index > 1), scale)
+        stage.move("slide", f"pile{index} .paper", 0.1 + index * 0.4, 1.3, from_y=-1300, ease="bounce.out", stagger=0.03)
+    front += "".join(group(sheet(), x, y, 0.55, stage.id(f"sheet{i}")) for i, (x, y) in enumerate(((200, 760), (880, 720))))
+    front += ring(stage.id("ring"), 540, 1300, YELLOW, 260)
+    stage.move("slide", "clock-body", 0.05, 0.5, from_scale=0.1)
+    stage.move("spin", "clock-minute", 0.2, to=2160)
+    stage.move("spin", "clock-hour", 0.2, to=180)
+    stage.move("jump", "ana-body", 0.15, 0.93)
+    stage.move("bob", "ana .head", 1.1, y=6, rotation=5, beat=0.25)
+    stage.move("blink", "ana .eyes", 1.4, 0.12)
+    for index in range(2):
+        stage.move("bob", f"sheet{index}", 0.1, y=-60, rotation=30, beat=0.9)
+    stage.impact(1.0, force=14)
+    stage.impact(1.75, "ring", force=22)
+    return stage.finish(middle, front)
+
+
+def draw_confusion(choice: SceneChoice, prefix: str, seconds: float) -> Drawing:
+    stage = Stage(choice, prefix, seconds)
+    middle, front = "", ""
+    places = ((230, 940, 0.72, -700), (850, 940, 0.72, 700), (350, 1150, 0.8, -900), (740, 1150, 0.8, 900))
+    for index, (x, y, scale, side) in enumerate(places):
+        name, at = f"robot{index}", 0.15 + index * 0.16
+        figure = shadow(x, y + 268 * scale, int(140 * scale)) + group(robot(stage.id(name)), x, y, scale, stage.id(f"{name}-body"))
+        middle, front = (middle + figure, front) if index < 2 else (middle, front + figure)
+        stage.move("slide", f"{name}-body", at, 0.55, from_x=side, from_rotation=side / 40)
+        stage.move("wave", f"{name} .arm-right", at + 0.6, x=120, angle=40, beat=0.11 + index * 0.02)
+        stage.move("wave", f"{name} .arm-left", at + 0.6, x=-120, angle=-40, beat=0.13 + index * 0.02)
+        stage.move("bob", f"{name}-body", at + 0.6, y=-10, rotation=(-1) ** index * 7, beat=0.22 + index * 0.03)
+    for index in range(6):
+        front += group(sheet(), 130 + index * 164, 900 + (index % 3) * 60, 0.6, stage.id(f"sheet{index}"))
+        flight = {"from_y": -900, "to_y": 640, "from_rotation": -60, "to_rotation": 120 + index * 30, "ease": "power1.in"}
+        stage.move("slide", f"sheet{index}", 0.5 + index * 0.3, 0.9, **flight)
+    front += floor(stage.palette.floor, 1420) + ring(stage.id("ring"), 545, 1080, YELLOW) + sparks(stage.id("spark"), 545, 1080, 18)
+    stage.impact(1.05, "ring", "spark", force=26)
+    stage.impact(1.9, force=18)
+    return stage.finish(middle, front)
+
+
+def draw_before_after(choice: SceneChoice, prefix: str, seconds: float) -> Drawing:
+    stage = Stage(choice, prefix, seconds)
+    palette = stage.palette
+    middle = f'<g id="{stage.id("sides")}">{side_split(stage.id("right"), "#4A4668", palette.main)}</g>'
+    front = group(pile(stage.id("pile-a"), 15), 150, 1430, 1) + group(pile(stage.id("pile-b"), 10), 360, 1430, 1)
+    front += group(sheet(), 260, 960, 0.8, stage.id("sheet")) + stage.person("ana", 800, 1130, 1.05, 0, arm=True)
+    front += floor(palette.floor, 1420) + ring(stage.id("ring"), 800, 1130, YELLOW) + sparks(stage.id("spark"), 800, 1130, 18)
+    for name, text, x, color, ink, at in (
+        ("before", choice.labels[0], 262, WHITE, NAVY, 0.3),
+        ("after", choice.labels[1], 806, YELLOW, NAVY, 1.35),
+    ):
+        front += group(message(text, color, ink), x, 770, 1.05, stage.id(name))
+        stage.move("pop", name, at, 0.45)
+    stage.move("slide", "pile-a .paper", 0.1, 0.8, from_y=-1300, ease="bounce.out", stagger=0.025)
+    stage.move("slide", "pile-b .paper", 0.25, 0.7, from_y=-1300, ease="bounce.out", stagger=0.025)
+    stage.move("bob", "sheet", 0.1, y=-70, rotation=34, beat=0.8)
+    stage.move("slide", "right", 1.05, 0.3, from_x=1300, ease="power4.in")
+    stage.impact(1.35, "ring", "spark", force=24)
+    stage.move("jump", "ana-body", 1.35, 0.93)
+    stage.move("wave", "ana .arm", 2.2, 0.75)
+    return stage.finish(middle, front, slam=1.3)
+
+
+def draw_steps(choice: SceneChoice, prefix: str, seconds: float) -> Drawing:
+    stage = Stage(choice, prefix, seconds)
+    line = f'<path id="{stage.id("line")}" d="M244 830 V1270" stroke="{YELLOW}" stroke-width="22" fill="none" opacity="0" '
+    middle = line + 'stroke-dasharray="440" stroke-dashoffset="440" stroke-linecap="round"/>'
+    front = ""
+    stage.move("draw", "line", 0.7, 1.4, length=440)
+    for index, text in enumerate(choice.labels):
+        name, y, at = f"card{index}", 830 + index * 220, 0.35 + index * 0.65
+        front += group(card(stage.id(name), index + 1, text), 540, y, 1, stage.id(name))
+        front += ring(stage.id(f"ring{index}"), 870, y, GREEN, 60) + sparks(stage.id(f"spark{index}"), 870, y, 10, (YELLOW, GREEN))
+        side = -1100 if index % 2 else 1100
+        stage.move("slide", name, at, 0.5, from_x=side, from_rotation=side / 60)
+        stage.move("pop", f"{name}-done", at + 0.5, 0.45)
+        stage.impact(at + 0.52, f"ring{index}", f"spark{index}", force=10)
+    return stage.finish(middle, front, slam=0.5)
+
+
+def draw_planning(choice: SceneChoice, prefix: str, seconds: float) -> Drawing:
+    stage = Stage(choice, prefix, seconds)
+    middle = group(calendar(stage.id("month"), choice.labels[0]), 660, 1010, 1.08, stage.id("month-body"))
+    middle += ring(stage.id("ring"), 660, 1080, YELLOW) + sparks(stage.id("spark"), 660, 1080, 18)
+    front = stage.person("ana", 225, 1120, 1.08, 0, arm=True) + floor(stage.palette.floor, 1410)
+    stage.move("slide", "month-body", 0.05, 0.65, from_y=1300, from_rotation=-18)
+    stage.move("bob", "month-body", 0.8, y=-12, rotation=1.5, beat=0.7)
+    stage.move("jump", "ana-body", 0.15, 0.93, height=900)
+    stage.move("pop", f"month-body .{stage.id('month')}-day", 0.8, 1.5, stagger=0.1)
+    stage.move("wave", "ana .arm", 1.0, 1.9, beat=0.2)
+    stage.move("blink", "ana .eyes", 1.5, 0.12)
+    stage.impact(2.32, "ring", "spark", force=20)
+    return stage.finish(middle, front, slam=0.55)
+
+
+def draw_bottleneck(choice: SceneChoice, prefix: str, seconds: float) -> Drawing:
+    stage = Stage(choice, prefix, seconds)
+    path = f'<path id="{stage.id("flow")}" d="M190 860 H890 V1220 H190" fill="none" stroke="{WHITE}" stroke-width="26" '
+    middle = path + 'stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1760" stroke-dashoffset="1760" opacity="0"/>'
+    alert = '<rect x="-11" y="-46" width="22" height="58" rx="11" fill="#fff"/><circle cy="36" r="13" fill="#fff"/>'
+    places = ((190, 860), (540, 860), (890, 860), (890, 1220), (540, 1220), (190, 1220))
+    for index, (x, y) in enumerate(places):
+        middle += group(block("#E5383B" if index == 3 else GREEN, alert if index == 3 else ""), x, y, 1, stage.id(f"block{index}"))
+        stage.move("pop", f"block{index}", 0.15 + index * 0.1, 0.45)
+    front = ring(stage.id("ring"), 890, 1220, "#FF8A8A", 170) + sparks(stage.id("spark"), 890, 1220, 16, (YELLOW, WHITE))
+    front += group(message(choice.labels[0], YELLOW, NAVY), 470, 1040, 1.1, stage.id("label"))
+    front += group(magnifier(), 860, 1190, 1.05, stage.id("lens"))
+    stage.move("draw", "flow", 0.3, 0.9, length=1760)
+    stage.move("slide", "lens", 0.75, 0.95, from_x=-1000, from_y=-380, from_rotation=-40, ease="power2.inOut")
+    stage.impact(1.72, "ring", "spark", force=22)
+    stage.move("bob", "block3", 1.75, y=0, rotation=7, beat=0.1)
+    stage.move("pop", "label", 1.8, 0.45)
+    stage.move("bob", "lens", 1.75, y=-10, rotation=5, beat=0.4)
+    return stage.finish(middle, front)
+
+
+def draw_team(choice: SceneChoice, prefix: str, seconds: float) -> Drawing:
+    stage = Stage(choice, prefix, seconds)
+    middle = group(robot(stage.id("robot")), 905, 1010, 0.8, stage.id("robot-body"))
+    front = stage.person("left", 165, 1090, 0.88, 0) + stage.person("center", 415, 1070, 0.95, 1)
+    front += stage.person("right", 665, 1090, 0.88, 2)
+    table = f'<rect x="-20" y="1330" width="1120" height="46" rx="10" fill="#FF9A62" {S}/>'
+    front += f'<rect x="-20" y="1370" width="1120" height="700" fill="{stage.palette.floor}" {S}/>{table}'
+    front += group(laptop(), 540, 1334, 0.8) + ring(stage.id("ring"), 905, 1000, YELLOW, 200) + sparks(stage.id("spark"), 905, 1000)
+    for index, (x, y, color) in enumerate(((190, 800, WHITE), (450, 760, YELLOW), (905, 730, "#6FE3FF"))):
+        front += group(bubble(color, index == 2), x, y, 0.8, stage.id(f"bubble{index}"))
+        stage.move("pop", f"bubble{index}", 1.1 + index * 0.4, 0.45)
+        stage.move("bob", f"bubble{index}", 1.6 + index * 0.4, y=-12, rotation=3, beat=0.4)
+    for name, at in (("left", 0.1), ("center", 0.22), ("right", 0.34)):
+        stage.move("jump", f"{name}-body", at, 0.93)
+        stage.move("bob", f"{name} .head", at + 1.0, y=-6, rotation=4, beat=0.35)
+    stage.move("slide", "robot-body", 0.7, 0.55, from_x=700, from_rotation=20)
+    stage.move("wave", "robot .arm-right", 1.3, x=120, angle=30, beat=0.17)
+    stage.impact(1.9, "ring", "spark", force=16)
+    return stage.finish(middle, front)
+
+
+def draw_message(choice: SceneChoice, prefix: str, seconds: float) -> Drawing:
+    stage = Stage(choice, prefix, seconds)
+    received = group(message(choice.labels[1], WHITE, NAVY), -18, 120, 1, stage.id("received"))
+    sent = group(message(choice.labels[0], "#CFC6FF", NAVY), 18, -110, 1, stage.id("sent"))
+    middle = group(phone(stage.id("phone")) + sent + received, 690, 1050, 0.94, stage.id("phone-body"))
+    middle += ring(stage.id("ring"), 865, 1333, YELLOW, 150) + sparks(stage.id("spark"), 865, 1333, 18)
+    front = stage.person("ana", 215, 1130, 1.08, 0, arm=True) + floor(stage.palette.floor, 1430)
+    front += confetti(stage.id("paper"), 690, 1200)
+    stage.move("slide", "phone-body", 0.05, 0.65, from_y=1500, from_rotation=24)
+    stage.move("jump", "ana-body", 0.15, 0.93, height=900)
+    stage.move("wave", "ana .arm", 1.0, beat=0.16)
+    stage.move("pop", "sent", 0.85, 0.45)
+    stage.move("pop", "received", 1.35, 0.45)
+    stage.move("slide", "phone-send", 1.85, 0.4, from_scale=0.6, ease="elastic.out(1.4,.35)")
+    stage.move("bob", "phone-send", 2.3, y=-8, rotation=8, beat=0.2)
+    stage.impact(1.9, "ring", "spark", force=22)
+    stage.move("confetti", "paper", 1.9, 1.05)
+    stage.move("blink", "ana .eyes", 1.2, 0.12)
+    return stage.finish(middle, front, slam=0.55)
+
+
 LAYOUTS: dict[str, Layout] = {
     "duvida": Layout(
         "Pessoa tensa na mesa com pilhas de papel, um robô chega, a segunda linha do título é riscada e cai, e ela "
@@ -276,5 +448,57 @@ LAYOUTS: dict[str, Layout] = {
         1,
         1,
         draw_decision,
+    ),
+    "acumulo": Layout(
+        "Pilhas de papel crescem em volta de uma pessoa preocupada e o relógio corre. Use para sobrecarga e atraso.",
+        0,
+        1,
+        draw_pile_up,
+    ),
+    "confusao": Layout(
+        "Quatro robôs se agitam ao mesmo tempo e papéis caem. Use para excesso de ferramentas ou falta de ordem.",
+        0,
+        0,
+        draw_confusion,
+    ),
+    "antes_depois": Layout(
+        "Tela dividida: papéis empilhados à esquerda e pessoa tranquila à direita. Use para contraste e mudança; "
+        "os textos são os nomes dos dois lados, com até 12 caracteres.",
+        2,
+        1,
+        draw_before_after,
+    ),
+    "passos": Layout(
+        "Três cartões numerados entram em sequência. Use para listas, etapas e orientações; um texto por passo.",
+        3,
+        0,
+        draw_steps,
+    ),
+    "planejamento": Layout(
+        "Calendário com dias marcados um a um, ao lado de uma pessoa. Use para rotina, prazo e organização; "
+        "o texto é o cabeçalho do calendário.",
+        1,
+        1,
+        draw_planning,
+    ),
+    "gargalo": Layout(
+        "Uma lupa percorre um fluxo de blocos e para no que trava. Use para diagnóstico e causa do problema; "
+        "o texto é o nome do que trava.",
+        1,
+        0,
+        draw_bottleneck,
+    ),
+    "equipe": Layout(
+        "Três pessoas à mesa conversam com um robô. Use para reunião, colaboração e pessoas com a IA.",
+        0,
+        3,
+        draw_team,
+    ),
+    "dm": Layout(
+        "Celular com conversa, botão de enviar e confete. Só na última cena, para o convite; "
+        "os textos são a mensagem da pessoa e a resposta da Vórtex.",
+        2,
+        1,
+        draw_message,
     ),
 }

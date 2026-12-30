@@ -7,7 +7,7 @@ from xml.etree import ElementTree
 
 import pytest
 
-from app.agent.drawings import composition, layouts, pieces
+from app.agent.drawings import composition, layouts, pieces, sheet
 from app.agent.drawings.layouts import LAYOUTS, SceneChoice
 from app.agent.tools.hyperframes import validate_project_impl
 
@@ -109,6 +109,26 @@ def test_main_js_only_carries_data(tmp_path):
     write(tmp_path)
     first, rest = (tmp_path / "main.js").read_text(encoding="utf-8").split("\n", 1)
     assert rest == MOTION_JS and re.fullmatch(r"const MOTIONS = \{.*\};", first) and "<" not in first
+
+
+def test_catalog_is_complete():
+    expected = "duvida tempo agente decisao acumulo confusao antes_depois passos planejamento gargalo equipe dm"
+    assert set(LAYOUTS) == set(expected.split())
+
+
+def test_sheet_has_every_layout(monkeypatch, tmp_path):
+    from PIL import Image
+
+    def snapshots(project, folder, times, root):
+        paths = [Path(folder) / f"frame-{i:02d}.png" for i in range(len(times))]
+        for path in paths:
+            path.parent.mkdir(exist_ok=True)
+            Image.new("RGB", (1080, 1920), "purple").save(path)
+        return {"ok": True, "errors": "", "snapshots": [str(path) for path in paths]}
+
+    monkeypatch.setattr(sheet, "validate_project_impl", snapshots)
+    sheet.write_sheet(tmp_path / "folha.png")
+    assert Image.open(tmp_path / "folha.png").size == (4 * 360, 3 * 700)
 
 
 def test_every_catalog_entry_is_described():

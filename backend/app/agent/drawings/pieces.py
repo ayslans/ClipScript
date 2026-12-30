@@ -225,3 +225,90 @@ def preview(id: str, button: str) -> str:
 
 def cursor() -> str:
     return f'<path d="M0 0 L0 112 L28 88 L50 134 L76 122 L54 78 L92 76Z" fill="#fff" {S}/>'
+
+
+def card(id: str, number: int, text: str) -> str:
+    size = text_size(text, 58, 520)
+    return (
+        f'<rect x="-400" y="-90" width="800" height="180" rx="40" fill="#fff" {S}/>'
+        f'<circle cx="-296" r="58" fill="{ORANGE}" {S}/>'
+        f'<text x="-296" y="26" text-anchor="middle" font-size="72" fill="#fff">{number}</text>'
+        f'<text x="-200" y="20" font-size="{size}" fill="{NAVY}">{escape(text)}</text>'
+        + group(check_mark(), 330, 0, 1, f"{id}-done")
+    )
+
+
+def check_mark() -> str:
+    tick = 'd="M-13 1 L-3 12 L15 -10" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round"'
+    return f'<circle r="32" fill="{GREEN}" {S}/><path {tick} stroke-linejoin="round"/>'
+
+
+def calendar(id: str, heading: str) -> str:
+    cells = ""
+    for index in range(12):
+        x, y = -210 + 140 * (index % 4), -90 + 130 * (index // 4)
+        cells += f'<rect x="{x - 54}" y="{y - 50}" width="108" height="100" rx="20" fill="#EFECFF"/>'
+        cells += group(check_mark(), x, y, 1.1, "", f"{id}-day")
+    rings = "".join(f'<rect x="{x}" y="-330" width="26" height="70" rx="13" fill="{INK}"/>' for x in (-190, 164))
+    return (
+        f'<rect x="-300" y="-300" width="600" height="560" rx="40" fill="#fff" {S}/>'
+        f'<path d="M-300 -170 V-260 Q-300 -300 -260 -300 H260 Q300 -300 300 -260 V-170Z" fill="{ORANGE}" {S}/>'
+        f'<text y="-212" text-anchor="middle" font-size="{text_size(heading, 62, 480)}" fill="#fff">'
+        f"{escape(heading)}</text>{cells}{rings}"
+    )
+
+
+def block(color: str, icon: str = "") -> str:
+    lines = '<rect x="-52" y="-20" width="104" height="14" rx="7" fill="#fff"/>'
+    lines += '<rect x="-52" y="12" width="70" height="14" rx="7" fill="#fff" opacity=".7"/>'
+    return f'<rect x="-100" y="-75" width="200" height="150" rx="32" fill="{color}" {S}/>{icon or lines}'
+
+
+def magnifier() -> str:
+    return (
+        f'<path d="M92 92 L190 190" stroke="{INK}" stroke-width="62" stroke-linecap="round"/>'
+        f'<path d="M96 96 L186 186" stroke="{YELLOW}" stroke-width="44" stroke-linecap="round"/>'
+        f'<circle r="128" fill="#fff" fill-opacity=".18" stroke="{INK}" stroke-width="50"/>'
+        f'<circle r="128" fill="none" stroke="{YELLOW}" stroke-width="32"/>'
+        '<path d="M-70 -50 Q-40 -92 10 -92" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round"/>'
+    )
+
+
+def bubble(color: str, flip: bool = False) -> str:
+    side = -1 if flip else 1
+    return (
+        f'<path d="M-120 -70 H120 Q150 -70 150 -40 V30 Q150 60 120 60 H{side * 20} L{side * -50} 104 L{side * -44} 60 '
+        f'H-120 Q-150 60 -150 30 V-40 Q-150 -70 -120 -70Z" fill="{color}" {S}/>'
+        + "".join(f'<circle cx="{x}" cy="-4" r="15" fill="{INK}"/>' for x in (-56, 0, 56))
+    )
+
+
+def message(text: str, color: str, ink: str) -> str:
+    size = text_size(text, 48, 400)
+    width = max(int(text_width(text, size)) + 80, 180)
+    return (
+        f'<rect x="{-width // 2}" y="-52" width="{width}" height="104" rx="44" fill="{color}" {S}/>'
+        f'<text y="{size // 3}" text-anchor="middle" font-size="{size}" fill="{ink}">{escape(text)}</text>'
+    )
+
+
+def phone(id: str) -> str:
+    plane = '<path d="M-26 -24 L30 0 L-26 24 L-14 0Z" fill="#fff"/>'
+    return (
+        f'<rect x="-300" y="-400" width="600" height="800" rx="76" fill="{NAVY}" {S}/>'
+        '<rect x="-268" y="-366" width="536" height="732" rx="50" fill="#F1EEFF"/>'
+        f'<path d="M-268 -250 V-316 Q-268 -366 -218 -366 H218 Q268 -366 268 -316 V-250Z" fill="{PURPLE}"/>'
+        f'<circle cx="-196" cy="-306" r="36" fill="#fff"/><path d="M-214 -322 L-201 -290 L-190 -290 L-180 -314" '
+        f'fill="none" stroke="{PURPLE}" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>'
+        '<rect x="-136" y="-326" width="190" height="20" rx="10" fill="#fff"/>'
+        '<rect x="-136" y="-294" width="120" height="14" rx="7" fill="#fff" opacity=".6"/>'
+        '<rect x="-236" y="262" width="350" height="78" rx="39" fill="#fff"/>'
+        + group(f'<circle r="48" fill="{ORANGE}" {S}/>{plane}', 186, 301, 1, f"{id}-send")
+    )
+
+
+def side_split(id: str, left: str, right: str) -> str:
+    """Duas metades com uma divisa inclinada; a da direita entra depois."""
+    base = f'<rect x="-300" y="-300" width="1700" height="2600" fill="{left}"/>'
+    half = f'<path d="M590 -300 H1700 V2300 H490Z" fill="{right}"/><path d="M590 -300 L490 2300" stroke="#fff" stroke-width="16"/>'
+    return base + f'<g id="{id}">{half}</g>'
