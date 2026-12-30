@@ -15,6 +15,7 @@ logger = logging.getLogger("uvicorn.error")
 
 WEEK_FILE = "SEMANANEWROTEIROCOMPLETO.md"
 WEEK_SIZE = 7
+ARCHIVE = "SEMANA-ANTERIOR"
 MAX_FILE_BYTES = 1_000_000
 
 
@@ -52,10 +53,22 @@ def read_week_file() -> str:
         raise UserError(f"O arquivo {WEEK_FILE} precisa estar em UTF-8.") from error
 
 
-def clear_week() -> None:
+def archive_week() -> None:
+    """Move os vídeos atuais para ARCHIVE. O marcador impede que repetir uma mudança interrompida apague o já movido."""
+    names = [video_name(slot) for slot in range(WEEK_SIZE)]
     with _open_folder() as folder:
-        for slot in range(WEEK_SIZE):
-            (folder / video_name(slot)).unlink(missing_ok=True)
+        archive, marker = folder / ARCHIVE, folder / ARCHIVE / ".movendo"
+        current = [name for name in names if (folder / name).is_file()]
+        if not marker.exists():
+            if not current:
+                return
+            archive.mkdir(exist_ok=True)
+            for name in names:
+                (archive / name).unlink(missing_ok=True)
+            marker.touch()
+        for name in current:
+            os.replace(folder / name, archive / name)
+        marker.unlink()
 
 
 def save_week_video(video: Path, slot: int) -> None:

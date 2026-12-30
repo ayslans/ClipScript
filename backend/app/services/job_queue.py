@@ -15,7 +15,7 @@ from pydantic import BaseModel
 from app.agent.runner import run_job
 from app.agent.tools.voice import has_voice
 from app.core.errors import UserError
-from app.services.drive_folder import clear_week, save_week_video
+from app.services.drive_folder import archive_week, save_week_video
 from app.services.week_scripts import WeekScript
 
 logger = logging.getLogger("uvicorn.error")
@@ -43,6 +43,8 @@ class Job(BaseModel):
     batch: str | None = None
     slot: int | None = None
     folder: FolderCopy | None = None
+    # Já é uma nova tentativa: se falhar, espera o usuário.
+    retried: bool = False
     status: Literal["queued", "running", "completed", "failed"] = "queued"
     step: str | None = None
     error: str | None = None
@@ -96,7 +98,7 @@ class JobQueue:
         with self._lock:
             if any(job.status in ("queued", "running") for job in self.current_week().values()):
                 raise UserError("Os vídeos da semana ainda estão sendo criados.")
-            clear_week()
+            archive_week()
             for old in self.current_week().values():
                 if old.folder:
                     self._save(old.model_copy(update={"folder": None}))
@@ -128,9 +130,18 @@ class JobQueue:
                 text=path.read_text(encoding="utf-8"),
                 parts=json.loads(parts_path.read_text(encoding="utf-8")) if parts_path.is_file() else None,
             )
-            again = self._create_weekly(script, job.batch, job.slot, datetime.now(UTC))
+            again = self._create_weekly(script, job.batch, job.slot, datetime.now(UTC), retried=True)
             self._start(again)
         return again
+
+    def _retry_once(self, failed: Job) -> None:
+        """Uma falha passageira não pode deixar a semana incompleta; a segunda espera o usuário."""
+        if not failed.batch or failed.retried:
+            return
+        try:
+            self.retry_weekly(failed)
+        except UserError as error:
+            logger.warning("Job %s ficou sem nova tentativa: %s", failed.id, error)
 
     def save_to_folder(self, job_id: str) -> Job:
         with self._lock:
@@ -148,11 +159,13 @@ class JobQueue:
                     self.save_to_folder(job.id)
 
     def resume(self) -> None:
-        """Ao subir: quem estava na fila continua; quem estava em criação falha, para não repetir uma queda."""
+        """Ao subir: quem estava na fila continua; quem estava em criação falha e, se for da semana, tenta mais uma vez."""
         for job in reversed(self.list_jobs()):
             if job.status == "running":
                 error = "O servidor foi interrompido. Tente de novo."
-                self._save(job.model_copy(update={"status": "failed", "error": error}))
+                interrupted = job.model_copy(update={"status": "failed", "error": error})
+                self._save(interrupted)
+                self._retry_once(interrupted)
             elif job.status == "queued":
                 self._start(job)
         self.save_pending()
@@ -163,8 +176,8 @@ class JobQueue:
     def _script_path(self, job: Job) -> Path:
         return self.jobs_dir / job.id / "intermediate" / "roteiro.txt"
 
-    def _create_weekly(self, script: WeekScript, batch: str, slot: int, created_at: datetime) -> Job:
-        job = Job(id=uuid.uuid4().hex[:8], title=script.title, batch=batch, slot=slot, created_at=created_at)
+    def _create_weekly(self, script: WeekScript, batch: str, slot: int, created_at: datetime, retried: bool = False) -> Job:
+        job = Job(id=uuid.uuid4().hex[:8], title=script.title, batch=batch, slot=slot, created_at=created_at, retried=retried)
         write_script(self.jobs_dir / job.id, script)
         self._save(job)
         return job
@@ -207,5 +220,7 @@ class JobQueue:
             if job.batch and job.status == "completed":
                 job.folder = self._copy(job)
             self._save(job)
+            if job.status == "failed":
+                self._retry_once(job)
         if not (job.folder and job.folder.error):
             self.save_pending()

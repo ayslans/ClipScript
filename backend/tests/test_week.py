@@ -1,6 +1,8 @@
 import json
+import os
 import shutil
 import threading
+import time
 
 import pytest
 from helpers import URL, fake_run, open_client, wait_for
@@ -36,6 +38,23 @@ def generate(client, keys=None):
 
 def videos(folder):
     return sorted(path.name for path in folder.glob("*.mp4"))
+
+
+def archived(folder):
+    return sorted(path.name for path in (folder / "SEMANA-ANTERIOR").iterdir())
+
+
+def settle(client):
+    """Espera a fila esvaziar, com as novas tentativas automáticas; devolve os jobs, do primeiro ao último."""
+    deadline = time.monotonic() + 5
+    while time.monotonic() < deadline:
+        # A nova tentativa nasce logo depois de a falha aparecer: espera também o fim do job que falhou.
+        client.app.state.queue._executor.submit(lambda: None).result(5)
+        jobs = client.get("/api/jobs").json()
+        if not any(job["status"] in ("queued", "running") for job in jobs):
+            return jobs[::-1]
+        time.sleep(0.01)
+    raise AssertionError("a fila não esvaziou")
 
 
 def fail_on(name):
@@ -116,7 +135,7 @@ def test_second_click_is_refused(client, folder, monkeypatch):
 def test_retry(client, folder, monkeypatch):
     fake_run(monkeypatch, fail_on("quatro"))
     jobs = generate(client)
-    wait_for(client, jobs[6]["id"], "completed")
+    settle(client)
     release = threading.Event()
     calls = fake_run(monkeypatch, lambda job_dir, on_step: release.wait(5))
     retry = f"/api/jobs/{jobs[3]['id']}/retry"
@@ -134,14 +153,14 @@ def test_retry_from_an_earlier_week_is_refused(client, folder, monkeypatch):
     fake_run(monkeypatch, fail_on("Fala"))
     write_week(folder, ["um"])
     [old] = generate(client, keys_of(client))
-    wait_for(client, old["id"], "failed")
+    settle(client)
     write_week(folder, ["dois"])
-    [new] = generate(client, keys_of(client))
-    wait_for(client, new["id"], "failed")
+    generate(client, keys_of(client))
+    settle(client)
     calls = fake_run(monkeypatch)
     response = client.put(f"/api/jobs/{old['id']}/retry")
     assert response.status_code == 409 and "semana anterior" in response.json()["detail"]
-    assert calls == [] and len(client.get("/api/jobs").json()) == 2
+    assert calls == [] and len(client.get("/api/jobs").json()) == 4
 
 
 def test_retry_is_only_for_weekly_videos(client, folder, monkeypatch):
@@ -211,16 +230,20 @@ def test_save_on_request(client, folder, monkeypatch):
     assert videos(folder) == ["SEMANANEW0.mp4"]
 
 
-def test_restart_resumes_queue(root, folder, monkeypatch):
-    calls = fake_run(monkeypatch)
-    for number, status in enumerate(["running", "queued", "queued"]):
+def write_jobs(root, statuses, **fields):
+    for number, status in enumerate(statuses):
         job_dir = root / "jobs" / f"ab12cd3{number}"
         (job_dir / "intermediate").mkdir(parents=True)
         (job_dir / "intermediate" / "roteiro.txt").write_text("Fala.", encoding="utf-8")
-        job = {"id": job_dir.name, "status": status, "title": "T", "batch": "b", "slot": number}
+        job = {"id": job_dir.name, "status": status, "title": "T", "batch": "b", "slot": number, **fields}
         (job_dir / "job.json").write_text(
             json.dumps({**job, "created_at": f"2026-12-29T00:00:0{number}+00:00"}), encoding="utf-8"
         )
+
+
+def test_restart_resumes_queue(root, folder, monkeypatch):
+    calls = fake_run(monkeypatch)
+    write_jobs(root, ["running", "queued", "queued"], retried=True)
     with open_client(root) as client:
         wait_for(client, "ab12cd32", "completed")
         assert "interrompido" in client.get("/api/jobs/ab12cd30").json()["error"]
@@ -285,7 +308,7 @@ def test_retry_keeps_the_parts(client, folder, monkeypatch, root):
     fake_run(monkeypatch, fail_on("Oi"))
     (folder / WEEK_FILE).write_text(PARTS_WEEK, encoding="utf-8")
     [job] = generate(client, keys_of(client))
-    wait_for(client, job["id"], "failed")
+    settle(client)
     fake_run(monkeypatch)
     again = client.put(f"/api/jobs/{job['id']}/retry").json()
     wait_for(client, again["id"], "completed")
@@ -307,3 +330,104 @@ def test_job_shows_the_rewritten_speech(client, folder, monkeypatch):
     [other] = generate(client, keys_of(client))
     done = wait_for(client, other["id"], "completed")
     assert (done["script"], done["rewritten"]) == ("Fala do roteiro um.", False)
+
+
+def test_new_week_moves_the_old_videos(client, folder, monkeypatch):
+    for week, count in (("a", 7), ("b", 7), ("c", 3)):
+        fake_run(monkeypatch, lambda job_dir, on_step: None)
+        write_week(folder, [f"{week} {name}" for name in NAMES[:count]])
+        generate(client, keys_of(client))
+        settle(client)
+        for video in folder.glob("*.mp4"):
+            video.write_text(week, encoding="utf-8")
+    assert videos(folder) == [f"SEMANANEW{number}.mp4" for number in range(3)]
+    assert archived(folder) == [f"SEMANANEW{number}.mp4" for number in range(7)]
+    assert {path.read_text(encoding="utf-8") for path in (folder / "SEMANA-ANTERIOR").iterdir()} == {"b"}
+
+
+def test_archive_resumes_after_a_failure(client, folder, monkeypatch, root):
+    fake_run(monkeypatch)
+    for number in range(7):
+        (folder / f"SEMANANEW{number}.mp4").write_text("desta semana", encoding="utf-8")
+    replace, moved = os.replace, []
+
+    def offline_on_the_fourth(source, target):
+        if "SEMANA-ANTERIOR" in str(target):
+            if len(moved) == 3:
+                raise OSError("Google Drive fechado")
+            moved.append(target)
+        replace(source, target)
+
+    monkeypatch.setattr(os, "replace", offline_on_the_fourth)
+    keys = keys_of(client)[:7]
+    assert client.post("/api/week", json={"keys": keys}).status_code == 409
+    assert not (root / "jobs").exists()
+    monkeypatch.setattr(os, "replace", replace)
+    generate(client, keys)
+    settle(client)
+    old = [folder / "SEMANA-ANTERIOR" / f"SEMANANEW{number}.mp4" for number in range(7)]
+    assert [path.read_text(encoding="utf-8") for path in old] == ["desta semana"] * 7
+    assert len(archived(folder)) == 7 and len(videos(folder)) == 7
+
+
+def test_archive_keeps_other_files(client, folder, monkeypatch):
+    fake_run(monkeypatch)
+    (folder / "SEMANA-ANTERIOR").mkdir()
+    for path in (folder / "SEMANA-ANTERIOR" / "notas.txt", folder / "outro.mp4", folder / "SEMANANEW0.mp4"):
+        path.write_text("meu", encoding="utf-8")
+    write_week(folder, ["um"])
+    generate(client, keys_of(client))
+    settle(client)
+    assert archived(folder) == ["SEMANANEW0.mp4", "notas.txt"]
+    assert videos(folder) == ["SEMANANEW0.mp4", "outro.mp4"]
+
+
+def test_nothing_to_archive_keeps_the_archive(client, folder, monkeypatch):
+    fake_run(monkeypatch)
+    (folder / "SEMANA-ANTERIOR").mkdir()
+    (folder / "SEMANA-ANTERIOR" / "SEMANANEW5.mp4").touch()
+    write_week(folder, ["um"])
+    generate(client, keys_of(client))
+    settle(client)
+    assert archived(folder) == ["SEMANANEW5.mp4"]
+
+
+def test_failed_video_is_retried_once(client, folder, monkeypatch, root):
+    fake_run(monkeypatch, fail_on("um"))
+    write_week(folder, ["um"])
+    generate(client, keys_of(client))
+    jobs = settle(client)
+    assert [(job["slot"], job["status"]) for job in jobs] == [(0, "failed")] * 2
+    assert [client.app.state.queue.get(job["id"]).retried for job in jobs] == [False, True]
+
+
+def test_retry_that_works_fills_the_folder(client, folder, monkeypatch):
+    failures = ["falha uma vez"]
+
+    def body(job_dir, on_step):
+        if "quatro" in (job_dir / "intermediate" / "roteiro.txt").read_text(encoding="utf-8") and failures:
+            failures.pop()
+            raise RuntimeError("falha")
+
+    fake_run(monkeypatch, body)
+    generate(client)
+    assert len(settle(client)) == 8
+    assert videos(folder) == [f"SEMANANEW{number}.mp4" for number in range(7)]
+
+
+def test_interrupted_weekly_video_continues(root, folder, monkeypatch):
+    calls = fake_run(monkeypatch)
+    write_jobs(root, ["running", "queued"])
+    with open_client(root) as client:
+        jobs = settle(client)
+    assert len(calls) == 2 and [job["slot"] for job in jobs] == [0, 1, 0]
+    assert videos(folder) == ["SEMANANEW0.mp4", "SEMANANEW1.mp4"]
+
+
+def test_link_job_is_not_retried(client, folder, monkeypatch):
+    def fail(job_dir, on_step):
+        raise RuntimeError("falha")
+
+    fake_run(monkeypatch, fail)
+    client.post("/api/jobs", json={"url": URL})
+    assert [job["status"] for job in settle(client)] == ["failed"]
