@@ -7,9 +7,9 @@ from pathlib import Path
 import jwt
 from fastapi.testclient import TestClient
 
-from app.agent import runner, schemas
+from app.agent import schemas
 from app.agent.drawings.layouts import LAYOUTS
-from app.agent.nodes import animation, footage
+from app.agent.nodes import animation
 from app.main import create_app
 from app.services import job_queue
 
@@ -95,7 +95,6 @@ def fake_animation(monkeypatch, seconds, validation=None):
     monkeypatch.setattr(animation, "validate_project_impl", validate)
     monkeypatch.setattr(animation, "render_project_impl", render)
     monkeypatch.setattr(animation, "release_models", lambda: calls.append(("release", None)))
-    monkeypatch.setattr(runner, "wait_until_idle", lambda: None)
     return calls
 
 
@@ -111,32 +110,6 @@ def scene_choice(index, layout, **changes):
         "cast": ["curto"] * drawing.people,
     }
     return schemas.PlannedScene(**{**values, **changes})
-
-
-def fake_footage(monkeypatch, seconds, on_call=lambda: None, source="pixabay"):
-    """O motor grava cenas pretas com um tom; devolve os pedidos recebidos, com os termos buscados."""
-    calls = []
-
-    def fetch(terms, output_dir, allowed_root=".", log_path=None):
-        Path(output_dir).mkdir(parents=True)
-        clips = [Path(output_dir) / f"{index:03d}-{source}.mp4" for index in range(len(terms))]
-        for clip, term in zip(clips, terms, strict=True):
-            clip.write_text(term, encoding="utf-8")
-        return [str(clip) for clip in clips]
-
-    def create(job_id, script, clips, output_mp4, allowed_root="."):
-        calls.append((job_id, script, [Path(clip).read_text(encoding="utf-8") for clip in clips]))
-        on_call()
-        Path(output_mp4).parent.mkdir(parents=True, exist_ok=True)
-        sources = ["-f", "lavfi", "-i", f"color=black:s=1080x1920:r=30:d={seconds}"]
-        sources += ["-f", "lavfi", "-i", f"sine=440:d={seconds}:r=48000"]
-        subprocess.run(["ffmpeg", "-v", "error", "-y", *sources, "-c:a", "aac", output_mp4], check=True)
-        return output_mp4
-
-    monkeypatch.setattr(footage, "fetch_scenes_impl", fetch)
-    monkeypatch.setattr(footage, "create_footage_video_impl", create)
-    monkeypatch.setattr(runner, "wait_until_idle", lambda: None)
-    return calls
 
 
 def wait_for(client, job_id, *statuses, seconds=5):

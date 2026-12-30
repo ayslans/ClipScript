@@ -8,7 +8,6 @@ from pathlib import Path
 
 from app.agent.runner import run_job
 from app.agent.tools.download import validate_video_url
-from app.agent.tools.motor import missing_motor_keys
 from app.agent.tools.voice import create_voice_impl, has_voice
 from app.core.config import ROOT
 from app.core.errors import UserError
@@ -39,8 +38,6 @@ def main(argv: list[str] | None = None, root: Path = ROOT) -> None:
         if not os.getenv("OPENAI_API_KEY"):
             parser.error("defina OPENAI_API_KEY no .env")
         link_or_path = validate_video_url(args.input) if is_link else str(source)
-        if args.narrar and (problem := missing_motor_keys()):
-            parser.error(problem)
         output = run_job(root, uuid.uuid4().hex[:8], link_or_path, voice_dir if args.narrar else None, print)
     except UserError as error:
         parser.error(str(error))

@@ -66,15 +66,6 @@ class AnimationPlan(BaseModel):
     scenes: list[PlannedScene]
 
 
-class FootageTerm(BaseModel):
-    index: int = Field(description="Número do trecho da fala.")
-    term: str = Field(description="Termo de busca em inglês, com 1 a 3 palavras.")
-
-
-class FootagePlan(BaseModel):
-    terms: list[FootageTerm]
-
-
 class HyperFramesCodeBundle(BaseModel):
     index_html: str = Field(description="Código completo de scenes/index.html")
     styles_css: str = Field(description="Código completo de scenes/styles.css")

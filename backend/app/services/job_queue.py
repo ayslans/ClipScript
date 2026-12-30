@@ -13,7 +13,6 @@ from typing import Literal
 from pydantic import BaseModel
 
 from app.agent.runner import run_job
-from app.agent.tools.motor import missing_motor_keys
 from app.agent.tools.voice import has_voice
 from app.core.errors import UserError
 from app.services.drive_folder import clear_week, save_week_video
@@ -86,7 +85,7 @@ class JobQueue:
             return "Crie antes o perfil de voz com --criar-voz."
         if not os.getenv("OPENAI_API_KEY"):
             return "Defina OPENAI_API_KEY no .env do servidor."
-        return missing_motor_keys()
+        return None
 
     def current_week(self) -> dict[int, Job]:
         """O job mais recente de cada número, só da última leva."""

@@ -251,6 +251,13 @@ def test_week_needs_voice_and_key(client, folder, root, monkeypatch, missing):
     assert videos(folder) == ["SEMANANEW0.mp4"]
 
 
+def test_week_needs_only_voice_and_openai(client, folder, monkeypatch):
+    fake_run(monkeypatch)
+    for name in ("MOTOR_KEY", "PIXABAY_API_KEY", "COVERR_API_KEY"):
+        monkeypatch.delenv(name, raising=False)
+    assert len(generate(client)) == 7
+
+
 def test_link_video_stays_out_of_folder(client, folder, monkeypatch):
     fake_run(monkeypatch)
     job = wait_for(client, client.post("/api/jobs", json={"url": URL}).json()["id"], "completed")

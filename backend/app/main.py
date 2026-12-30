@@ -8,7 +8,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.responses import JSONResponse
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.api import auth, motor_voice
+from app.api import auth
 from app.api.routes import router
 from app.core.config import ROOT
 from app.core.errors import UserError
@@ -29,7 +29,6 @@ def create_app(root: Path = ROOT) -> FastAPI:
     app.state.queue = queue
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1", "api"])
     app.include_router(auth.router)
-    app.include_router(motor_voice.router)
     app.include_router(router, dependencies=[Depends(auth.require_token)])
 
     @app.exception_handler(UserError)

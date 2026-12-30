@@ -177,16 +177,6 @@ def test_voice_has_no_reverb_tail(tmp_path, voice):
     assert ffmpeg.inspect_media_impl(out, str(tmp_path))["duration"] == pytest.approx(6, abs=0.1)
 
 
-@pytest.mark.skipif(not shutil.which("ffmpeg"), reason="requer ffmpeg")
-def test_treated_voice_reaches_target_loudness(tmp_path, voice):
-    mp3 = str(tmp_path / "voz.mp3")
-    ffmpeg.treat_voice_impl(voice, mp3, str(tmp_path))
-    assert loudness(mp3) == pytest.approx(-16, abs=1.5)
-    info = ffmpeg.inspect_media_impl(mp3, str(tmp_path))
-    assert info["duration"] == pytest.approx(6, abs=0.1)
-    assert info["audio_codec"] == "mp3"
-
-
 @pytest.mark.parametrize(
     ("streams", "expected"),
     [

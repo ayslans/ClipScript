@@ -167,35 +167,6 @@ def extract_clean_audio_impl(
     return str(dst)
 
 
-def treat_voice_impl(
-    input_wav: str,
-    output_mp3: str,
-    allowed_root: str = ".",
-    log_path: str | None = None,
-) -> str:
-    """Grava a voz tratada em MP3 mono, a -16 LUFS."""
-    src = validate_safe_path(input_wav, allowed_root)
-    dst = validate_safe_path(output_mp3, allowed_root)
-    dst.parent.mkdir(parents=True, exist_ok=True)
-
-    _run_media_cmd(
-        "ffmpeg",
-        [
-            "-y",
-            "-i", str(src),
-            "-vn",
-            "-af", VOICE_FILTER,
-            "-ar", "48000",
-            "-ac", "1",
-            "-c:a", "libmp3lame",
-            "-b:a", "192k",
-            str(dst),
-        ],
-        log_path=Path(log_path) if log_path else None,
-    )
-    return str(dst)
-
-
 def mux_voice_impl(
     video_path: str,
     voice_path: str,

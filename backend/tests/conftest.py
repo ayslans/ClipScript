@@ -16,9 +16,6 @@ def root(tmp_path, monkeypatch):
     monkeypatch.setenv("API_JWT_SECRET", SECRET)
     monkeypatch.setenv("API_USER", "ana")
     monkeypatch.setenv("API_PASSWORD", "senha-de-teste")
-    monkeypatch.setenv("MOTOR_KEY", "chave-do-motor-com-32-caracteres!")
-    monkeypatch.setenv("PIXABAY_API_KEY", "teste")
-    monkeypatch.setenv("COVERR_API_KEY", "teste")
     voice = tmp_path / "voices" / "default"
     voice.mkdir(parents=True)
     (voice / "timbre.safetensors").touch()
