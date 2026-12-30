@@ -14,6 +14,7 @@ from app.agent.nodes import audio, narration, sound
 from app.agent.tools import voice as voice_tool
 from app.agent.tools import whisper
 from app.agent.tools.ffmpeg import inspect_media_impl
+from app.agent.tools.music import Track
 from app.agent.tools.pacing import TEMPO
 from app.agent.tools.score import note_name, pitch_hz, transcribe_score_impl
 from app.core.errors import UserError
@@ -555,13 +556,14 @@ def test_script_without_parts_skips_the_llm(monkeypatch, tmp_path):
     assert narration.prepare_speech_node(state) == {}
 
 
-def sound_state(monkeypatch, tmp_path):
+def sound_state(monkeypatch, tmp_path, moods=()):
     folder = tmp_path / "intermediate"
     folder.mkdir()
     words = [{"word": w, "start": i * 0.2, "end": i * 0.2 + 0.2} for i, w in enumerate(SCRIPT.split())]
     (folder / "narracao.json").write_text(json.dumps({"duration": 4, "segments": [{"words": words}]}), encoding="utf-8")
     used = []
     monkeypatch.setattr(sound, "finish_voice_impl", lambda wav, words, emotions, *args: used.append(emotions))
+    monkeypatch.setattr(sound, "load_catalog_impl", lambda *args: [Track("a", tuple(moods), 90, "")])
     return used, {
         "job_dir": str(tmp_path),
         "root_dir": str(tmp_path),
@@ -585,3 +587,14 @@ def test_wrong_plan_twice_uses_confidence(monkeypatch, tmp_path):
     fake_answers(monkeypatch, sound, *[schemas.SoundPlan(emotions=[], mood="")] * 2)
     sound.direct_sound_node(state)
     assert set(used[0]) == {"confianca"}
+
+
+def test_mood_comes_from_the_catalog(monkeypatch, tmp_path):
+    _, state = sound_state(monkeypatch, tmp_path, moods=["Happy", "Hopeful"])
+    unknown, known = (schemas.SoundPlan(emotions=["animacao"] * 2, mood=mood) for mood in ("Alegre", "Hopeful"))
+    asked = fake_answers(monkeypatch, sound, unknown, known)
+    assert sound.direct_sound_node(state)["mood"] == "Hopeful"
+    assert "Happy, Hopeful" in asked[0]
+
+    fake_answers(monkeypatch, sound, unknown, unknown)
+    assert sound.direct_sound_node(state)["mood"] == ""

@@ -4,6 +4,12 @@ import pytest
 from helpers import SECRET, open_client
 
 
+@pytest.fixture(autouse=True)
+def no_music_service(monkeypatch):
+    """O .env do desenvolvedor traz a chave real; nenhum teste consulta o Coverr."""
+    monkeypatch.setenv("COVERR_API_KEY", "")
+
+
 @pytest.fixture
 def root(tmp_path, monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "teste")

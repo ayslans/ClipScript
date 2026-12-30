@@ -1,3 +1,4 @@
+import itertools
 import json
 
 import pytest
@@ -43,7 +44,7 @@ def good_plan(**changes):
 def test_scenes_cover_the_speech(duration):
     scenes = animation.split_scenes(spoken(duration), duration)
     assert scenes[0][0] == 0 and scenes[-1][1] == duration
-    assert all(before[1] == after[0] for before, after in zip(scenes, scenes[1:], strict=False))
+    assert all(before[1] == after[0] for before, after in itertools.pairwise(scenes))
     assert all(2.5 <= end - start <= 6 for start, end, _ in scenes)
     assert " ".join(text for _, _, text in scenes).split() == [word["word"] for word in spoken(duration)]
 

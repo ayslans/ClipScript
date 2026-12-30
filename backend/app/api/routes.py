@@ -94,6 +94,7 @@ def get_job(job: FoundJob, queue: Queue) -> JobDetail:
         script=rewritten or text("intermediate/roteiro.txt"),
         rewritten=bool(rewritten),
         credit=text("output/creditos.txt"),
+        without_music=text("output/sem_musica.txt") is not None,
     )
 
 

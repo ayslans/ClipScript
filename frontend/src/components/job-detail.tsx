@@ -104,6 +104,9 @@ export function JobDetail({ id }: { id: string }) {
                 Ao publicar, inclua na descrição: <strong className="select-all">{job.credit}</strong>
               </p>
             )}
+            {job.without_music && (
+              <p className="max-w-prose">Este vídeo saiu sem música porque o Coverr não respondeu.</p>
+            )}
             <a className={buttonVariants({ className: "h-11 px-4" })} href={`${videoUrl(job.id)}?download=1`}>
               <DownloadSimpleIcon weight="bold" aria-hidden />
               Baixar vídeo

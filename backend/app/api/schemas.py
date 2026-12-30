@@ -19,6 +19,7 @@ class JobDetail(Job):
     rewritten: bool = False
     # Texto que a publicação do vídeo precisa trazer.
     credit: str | None = None
+    without_music: bool = False
 
 
 class Voice(BaseModel):
