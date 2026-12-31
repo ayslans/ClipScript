@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import ctypes
 import gc
 import wave
 from functools import lru_cache
@@ -35,11 +36,17 @@ def _load_model() -> TTSModel:
     return TTSModel.load_model(language=TTS_LANGUAGE)
 
 
+def return_free_memory() -> None:
+    """O PyTorch e o Whisper liberam blocos que o glibc guarda: sem isto, o processo cresce a cada frase."""
+    gc.collect()
+    ctypes.CDLL("libc.so.6").malloc_trim(0)
+
+
 def release_models() -> None:
     """Devolve a memória dos modelos de voz e de transcrição; a próxima narração os carrega de novo."""
     _load_model.cache_clear()
     whisper._load_model.cache_clear()
-    gc.collect()
+    return_free_memory()
 
 
 def has_voice(voice_dir: Path) -> bool:

@@ -316,6 +316,14 @@ def test_narrate_repeats_only_the_bad_sentence(monkeypatch, tmp_path):
         assert wav.getnframes() / wav.getframerate() == pytest.approx(transcript["duration"] * TEMPO, abs=0.02)
 
 
+def test_memory_is_returned_after_each_sentence(monkeypatch, tmp_path):
+    spoken, returned = fake_narrator(monkeypatch), []
+    fake_transcriber(monkeypatch, FIRST, SECOND)
+    monkeypatch.setattr(narration, "return_free_memory", lambda: returned.append(len(spoken)))
+    narration.narrate_node(narrate_state(tmp_path))
+    assert returned == [1, 2]
+
+
 def test_narration_is_paced(monkeypatch, tmp_path):
     fake_narrator(monkeypatch)
     fake_transcriber(monkeypatch, FIRST, SECOND)

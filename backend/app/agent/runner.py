@@ -4,9 +4,12 @@ import shutil
 from collections.abc import Callable
 from pathlib import Path
 
+from openai import APIConnectionError
+
 from app.agent.graph import build_video_agent_graph
 from app.agent.state import PipelineState
 from app.agent.tools.download import download_audio_impl
+from app.agent.tools.voice import release_models
 from app.core.errors import UserError
 
 
@@ -59,11 +62,16 @@ def run_job(
         "status": "running",
         "error_message": "",
     }
-    for mode, event in build_video_agent_graph().stream(state, stream_mode=["tasks", "values"]):
-        if mode == "values":
-            state = event
-        elif "input" in event:  # o evento de término traz "result" no lugar
-            on_step(event["name"])
+    try:
+        for mode, event in build_video_agent_graph().stream(state, stream_mode=["tasks", "values"]):
+            if mode == "values":
+                state = event
+            elif "input" in event:  # o evento de término traz "result" no lugar
+                on_step(event["name"])
+    except APIConnectionError as error:
+        raise UserError("Sem conexão com a OpenAI. Verifique a internet e tente de novo.") from error
+    finally:
+        release_models()  # um vídeo que falha na narração não pode segurar os modelos na memória
     if state["status"] == "failed":
         raise UserError(state["error_message"])
     return state["output_video_path"]

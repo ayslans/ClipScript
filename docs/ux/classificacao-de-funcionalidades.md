@@ -84,6 +84,7 @@ A marca "ainda não atendido" indica o requisito Previsto ou Sugestão que cobre
 - O sistema deve informar quando a nova tentativa não puder ser iniciada. **[Essencial]**
 - O sistema deve marcar como "Falhou" o vídeo que estava em criação no reinício do servidor e orientar a tentar de novo. **[Essencial]**
 - O sistema deve informar, em linguagem simples, quando a OpenAI recusar a chave ou faltarem créditos (ainda não atendido, RF05) (hipótese a validar). **[Essencial]**
+- O sistema deve esperar e repetir só a etapa interrompida quando a conexão com a OpenAI cair. **[Essencial]**
 - O sistema deve mostrar o roteiro já escrito, quando existir. **[Não essencial]**
 - O sistema deve reaproveitar o roteiro já escrito na nova tentativa (hipótese a validar). **[Em discussão]**
 

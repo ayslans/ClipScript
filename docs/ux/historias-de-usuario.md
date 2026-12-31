@@ -54,7 +54,7 @@ Como Criador de conteúdo, quero consultar a lista dos meus vídeos, para encont
 
 ### HU08: Tentar de novo um vídeo que falhou
 **Perfil:** Criador de conteúdo  
-**Requisitos:** RF05, RF19, RF20, RF38, RF39, RF40, RF41, RF81
+**Requisitos:** RF05, RF19, RF20, RF38, RF39, RF40, RF41, RF81, RF92
 
 Como Criador de conteúdo, quero entender a falha e tentar de novo, para obter o vídeo sem colar o link outra vez.
 
@@ -160,6 +160,6 @@ Como Criador de conteúdo, quero que a narração varie de emoção e venha com 
 
 ### HU22: Receber a semana pronta para conferir
 **Perfil:** Criador de conteúdo  
-**Requisitos:** RF84, RF85, RF86, RF87, RF88
+**Requisitos:** RF84, RF85, RF86, RF87, RF88, RF92
 
 Como Criador de conteúdo, quero que os sete vídeos sejam criados quando eu colocar o arquivo na pasta, para só conferir o resultado no fim.

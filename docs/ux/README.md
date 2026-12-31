@@ -1,5 +1,5 @@
 # Documentação de UX: ClipScript
-**Versão:** 1.4.1 · **Data:** 2026-12-30
+**Versão:** 1.5.0 · **Data:** 2026-12-31
 **Design system:** [artefato no Claude](https://claude.ai/artifact/8mjYzyt2P3wCi8CJHdpMrF), privado do dono; o conteúdo completo está em [design-system.md](design-system.md)
 
 | Documento | Conteúdo |
@@ -44,6 +44,7 @@
 
 | Versão | Data | Mudança |
 |---|---|---|
+| 1.5.0 | 2026-12-31 | Entra RF92 (repetição da etapa quando a conexão com a OpenAI cai), em HU08 e HU22 |
 | 1.4.1 | 2026-12-30 | A HU21 e a HU23 passam a constar como provadas com três vídeos completos de teste |
 | 1.4.0 | 2026-12-30 | A HU21 passa de cenas reais a cenas animadas por código. Entram HU22 (produção automática) e HU23 (narração com emoção, efeitos e música), com RF84 a RF91. RF01, RF04, RF69, RF72, RF78, RF81, RF82 e RF83 foram ajustados |
 | 1.3.0 | 2026-12-29 | As cenas passam a vir do Pixabay e, na falta, do Coverr, no lugar do Pexels. Entram RF82 e RF83; RF01 e HU21 foram ajustados |
