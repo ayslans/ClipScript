@@ -3,6 +3,7 @@ from __future__ import annotations
 import difflib
 import json
 import re
+import unicodedata
 from pathlib import Path
 from typing import Any
 
@@ -19,9 +20,11 @@ from app.core.errors import UserError
 
 NARRATION_TAKES = 5  # por frase
 ACCEPTABLE_TAKE = 0.75  # semelhança mínima entre o roteiro e a fala
+NEGATIONS = ("não", "nunca", "nem", "sem")  # perder uma delas inverte o sentido
+SHORT_SENTENCE, SAME_SOUND = 8, 0.9  # palavras; semelhança mínima entre as letras
 # shortcut: só as siglas medidas com a voz; "CRM" e "PDF" saem embolados de qualquer forma, acrescente ao achar a grafia.
 SPOKEN_ACRONYMS = {"DM": "dê eme", "IA": "iá"}
-HEARD_AS = {"dame": "dm"}  # como o Whisper escreve "dê eme"
+HEARD_AS = {"dame": "dm", "nao": "não"}  # "dame" é como o Whisper escreve "dê eme"
 MIN_WORDS, MAX_WORDS = 70, 110  # do vídeo inteiro, quando a IA escreve parte da fala
 MAX_PITCH_SHIFT = 5  # semitons; narração boa medida a 2,2 da voz gravada
 
@@ -138,10 +141,26 @@ def _match_words(script: list[str], heard: list[str]) -> difflib.SequenceMatcher
 
 
 def text_similarity(script: list[str], heard: list[str]) -> float:
-    """De 0 a 1; trecho pulado ou repetido, com mais de duas palavras, vale 0."""
+    """De 0 a 1; trecho pulado ou repetido, com mais de duas palavras, ou negação perdida vale 0."""
     matcher = _match_words(script, heard)
     longest_gap = max((abs((i2 - i1) - (j2 - j1)) for _, i1, i2, j1, j2 in matcher.get_opcodes()), default=0)
-    return matcher.ratio() if longest_gap <= 2 else 0.0
+    if longest_gap > 2 or any(matcher.a.count(word) != matcher.b.count(word) for word in NEGATIONS):
+        return 0.0
+    # "Dê ao agente" soa como "deu a gente": numa frase curta, a conta por palavras recusaria a fala certa.
+    # Com duas palavras a menos, o som não é o mesmo: "Não é obrigatório" viraria "Obrigatório".
+    is_comparable = len(script) <= SHORT_SENTENCE and abs(len(script) - len(heard)) <= 1
+    letters = _letters_ratio(matcher.a, matcher.b) if is_comparable else 0.0
+    # Abaixo de 1: só palavras iguais encerram a busca pela melhor tomada.
+    return max(matcher.ratio(), min(letters, 0.99)) if letters >= SAME_SOUND else matcher.ratio()
+
+
+def _letters_ratio(script: list[str], heard: list[str]) -> float:
+    """Semelhança entre as letras, sem espaços nem acentos."""
+    expected, actual = (
+        "".join(char for char in unicodedata.normalize("NFD", "".join(words)) if not unicodedata.combining(char))
+        for words in (script, heard)
+    )
+    return difflib.SequenceMatcher(None, expected, actual, autojunk=False).ratio()
 
 
 def spell_as_script(script: list[str], heard: list[dict[str, Any]]) -> list[dict[str, Any]]:

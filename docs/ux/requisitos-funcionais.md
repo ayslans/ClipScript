@@ -1,6 +1,6 @@
 # Requisitos funcionais
 
-**Implementado:** confirmado no código. RF78 a RF83 ainda não foram provados com um vídeo completo. **Previsto:** item em aberto de "Próximos passos" no README do repositório. **Sugestão:** proposta desta documentação, sem decisão tomada.
+**Implementado:** confirmado no código. RF78 a RF83 foram provados com três vídeos completos de teste, menos a falha na montagem (RF81), coberta só por testes automáticos. **Previsto:** item em aberto de "Próximos passos" no README do repositório. **Sugestão:** proposta desta documentação, sem decisão tomada.
 
 | Código | Requisito funcional | Histórias | Situação |
 |---|---|---|---|

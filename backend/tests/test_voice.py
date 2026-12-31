@@ -188,6 +188,48 @@ def test_text_matches(heard, expected):
     assert (similarity >= 0.9) is expected
 
 
+@pytest.mark.parametrize(
+    ("heard", "accepted"),
+    [
+        ("deu a gente o contexto certo.", True),  # mesmo som de "Dê ao agente"
+        ("ver o agente com o texto certo.", False),
+        ("e é o agente com o texto certo.", False),
+    ],
+)
+def test_short_sentence_accepts_the_same_sound(heard, accepted):
+    similarity = narration.text_similarity(["Dê", "ao", "agente", "o", "contexto", "certo."], heard.split())
+    assert (similarity >= narration.ACCEPTABLE_TAKE) is accepted
+
+
+@pytest.mark.parametrize(
+    ("script", "heard"),
+    [
+        ("Não é obrigatório comparecer.", "Obrigatório comparecer."),
+        ("Não é obrigatório comparecer.", "É obrigatório comparecê."),
+        ("Você não precisa pagar nada para começar a usar hoje mesmo.", "Você precisa pagar nada para começar a usar hoje mesmo."),
+        ("Primeira conversa sem compromisso com a nossa equipe.", "Primeira conversa com compromisso com a nossa equipe."),
+    ],
+)
+def test_take_without_the_negation_is_refused(script, heard):
+    assert narration.text_similarity(script.split(), heard.split()) < narration.ACCEPTABLE_TAKE
+
+
+def test_negation_heard_without_the_accent_counts():
+    script, heard = "Você não precisa pagar agora mesmo.", "Você nao precisa pagar agora mesmo."
+    assert narration.text_similarity(script.split(), heard.split()) == 1
+
+
+def test_only_equal_words_make_a_perfect_take():
+    similarity = narration.text_similarity(["Busque", "vovó", "para", "jantar."], ["Busque", "vovô", "para", "jantar."])
+    assert narration.ACCEPTABLE_TAKE <= similarity < 1
+
+
+def test_long_sentence_is_compared_by_words():
+    script = ["Você", "pode", "começar", "pequeno", "com", "uma", "prévia", "real", "antes", "de", "ativar."]
+    heard = ["Você", "pode", "começar", "pequeno", "com", "uma", "pele", "a", "real", "antes", "de", "ativar."]
+    assert narration.text_similarity(script, heard) < 0.9
+
+
 def narrate_state(tmp_path):
     (tmp_path / "intermediate").mkdir()
     (tmp_path / "v").mkdir()
