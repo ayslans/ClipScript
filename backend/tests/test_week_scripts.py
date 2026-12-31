@@ -91,3 +91,78 @@ def test_feminine_number_is_left_to_the_author(written):
     # "dois tarefas" seria falado errado.
     [script] = read_scripts(f"1) Título\nFaltam {written}.")
     assert script.problem == f"Escreva por extenso: {written.split()[0]}"
+
+
+def script_with(labels, *parts):
+    return "1) Título\n" + "\n".join(f"{label} {part}" for label, part in zip(labels, parts, strict=True))
+
+
+PARTS = ("E se sobrasse tempo?", "Mostre uma mesa cheia.", "Chama na DM.")
+
+
+@pytest.mark.parametrize(
+    "labels",
+    [
+        ("- Gancho:", "- Desenvolvimento:", "- CTA:"),
+        ("**Gancho (0-3s):**", "**Desenvolvimento:**", "**CTA:**"),
+        ("Gancho:", "Desenvolvimento (30s):", "cta:"),
+        ("🎬 Roteiro:\nGancho:", "Desenvolvimento:\n-", "CTA:\n"),
+    ],
+)
+def test_parts_follow_the_labels(labels):
+    [script] = read_scripts(script_with(labels, *PARTS))
+    assert (script.parts.hook, script.parts.development, script.parts.cta) == PARTS
+    assert script.text == " ".join(PARTS)
+    assert "parts" not in script.model_dump()
+
+
+@pytest.mark.parametrize(
+    "content",
+    [
+        "1) T\nGancho: Oi.\nDesenvolvimento: Mostre.",
+        "1) T\nCTA: Oi.\nDesenvolvimento: Mostre.\nGancho: Vem.",
+        "1) T\nFala solta.\nGancho: Oi.\nDesenvolvimento: Mostre.\nCTA: Vem.",
+        "1) T\nGancho: Oi.\nDesenvolvimento:\nCTA: Vem.",
+    ],
+)
+def test_script_without_the_three_labels_has_no_parts(content):
+    [script] = read_scripts(content)
+    assert script.parts is None and script.text and "Gancho" not in script.text
+
+
+@pytest.mark.parametrize(
+    "labels",
+    [
+        ("### Gancho\n", "### Desenvolvimento\n", "### CTA\n"),
+        ("Gancho - ", "Desenvolvimento - ", "CTA final: "),
+        ("> Gancho: ", "🎯 Desenvolvimento: ", "Chamada para ação: "),
+        ("**Gancho (0-3s):** ", "**Desenvolvimento:** ", "**CTA:** "),
+    ],
+)
+def test_other_ways_to_write_the_labels(labels):
+    texts = ("Oi.", "Mostre a mesa.", "Vem.")
+    [script] = read_scripts("1) A\n" + "\n".join(map("".join, zip(labels, texts, strict=True))))
+    assert script.problem is None and script.text == "Oi. Mostre a mesa. Vem."
+    assert (script.parts.hook, script.parts.development, script.parts.cta) == texts
+
+
+@pytest.mark.parametrize("cta", ["CTA de fechamento: Vem.", "Vem."])
+def test_incomplete_labels_are_not_narrated(cta):
+    [script] = read_scripts(f"1) A\nGancho: Oi.\nDesenvolvimento: Mostre a mesa.\n{cta}")
+    assert "Gancho:, Desenvolvimento: e CTA:" in script.problem
+
+
+def test_label_words_inside_the_speech_are_fine():
+    [script] = read_scripts("1) A\nDesenvolvimento pessoal começa cedo.\nO gancho: uma boa pergunta.")
+    assert script.problem is None and script.parts is None
+
+
+@pytest.mark.parametrize(
+    ("written", "spoken"),
+    [
+        ("Escolha a opção A - rápida", "Escolha a opção A, rápida."),
+        ("O bom gancho: uma pergunta", "O bom gancho: uma pergunta."),
+    ],
+)
+def test_marks_in_the_middle_of_a_line_stay(written, spoken):
+    assert speech_text(written) == spoken

@@ -6,13 +6,16 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from helpers import fake_animation, fake_answers
 
 from app import cli
 from app.agent import graph, llm, runner, schemas
-from app.agent.nodes import audio, narration
+from app.agent.nodes import audio, narration, sound
 from app.agent.tools import voice as voice_tool
 from app.agent.tools import whisper
 from app.agent.tools.ffmpeg import inspect_media_impl
+from app.agent.tools.music import Track
+from app.agent.tools.pacing import TEMPO
 from app.agent.tools.score import note_name, pitch_hz, transcribe_score_impl
 from app.core.errors import UserError
 
@@ -182,7 +185,7 @@ SCRIPT = "Grave a sua voz, conte o que pensou e deixe o aplicativo montar o víd
 )
 def test_text_matches(heard, expected):
     similarity = narration.text_similarity(SCRIPT.split(), heard.split())
-    assert (similarity >= narration.GOOD_TAKE) is expected
+    assert (similarity >= 0.9) is expected
 
 
 def narrate_state(tmp_path):
@@ -261,14 +264,25 @@ def test_narrate_repeats_only_the_bad_sentence(monkeypatch, tmp_path):
     fake_transcriber(monkeypatch, FIRST.lower(), "um um um", SECOND.lower())
     result = narration.narrate_node(narrate_state(tmp_path))
     assert spoken == [FIRST, SECOND, SECOND]
-    assert result["metadata"] == {"has_video": False, "duration": pytest.approx(4.5)}
+    assert result["metadata"]["has_video"] is False
     transcript = json.loads(Path(result["transcript_path"]).read_text(encoding="utf-8"))
     words = [word for segment in transcript["segments"] for word in segment["words"]]
     assert [word["word"] for word in words] == SCRIPT.split()
-    # A segunda frase começa depois dos 2 s da primeira e da pausa.
-    assert transcript["segments"][1]["words"][0]["start"] == pytest.approx(2.25)
+    assert transcript["duration"] == result["metadata"]["duration"]
+    # O WAV ainda não tem a velocidade; os tempos já têm.
     with wave.open(result["audio_clean_path"]) as wav:
-        assert wav.getnframes() / wav.getframerate() == pytest.approx(4.5)
+        assert wav.getnframes() / wav.getframerate() == pytest.approx(transcript["duration"] * TEMPO, abs=0.02)
+
+
+def test_narration_is_paced(monkeypatch, tmp_path):
+    fake_narrator(monkeypatch)
+    fake_transcriber(monkeypatch, FIRST, SECOND)
+    paced = [{"words": [{"word": "Grave", "start": 1.0, "end": 2.0}]}]
+    monkeypatch.setattr(narration, "pace_speech_impl", lambda *args: (paced, 7.5))
+    result = narration.narrate_node(narrate_state(tmp_path))
+    transcript = json.loads(Path(result["transcript_path"]).read_text(encoding="utf-8"))
+    assert (transcript["segments"], transcript["duration"]) == (paced, 7.5)
+    assert result["metadata"]["duration"] == 7.5
 
 
 def test_narrate_accepts_name_whisper_cannot_spell(monkeypatch, tmp_path):
@@ -276,6 +290,27 @@ def test_narrate_accepts_name_whisper_cannot_spell(monkeypatch, tmp_path):
     fake_transcriber(monkeypatch, FIRST, *["Depois, publique a massagem."] * 5)
     narration.narrate_node(narrate_state(tmp_path))
     assert spoken == [FIRST] + [SECOND] * 5
+
+
+@pytest.mark.parametrize(
+    ("first", "second"),
+    [
+        (FIRST, "Depois, publique mensagem."),  # palavra que o Whisper não ouviu
+        (FIRST, "publique a mensagem."),
+        (FIRST, "Depois, publique uma a mensagem."),
+        (FIRST.replace("aplicativo", "apli cativo"), SECOND),
+        (FIRST.replace("o aplicativo", "aplicativo todo dia"), SECOND),
+    ],
+)
+def test_captions_always_use_the_script(monkeypatch, tmp_path, first, second):
+    fake_narrator(monkeypatch)
+    fake_transcriber(monkeypatch, first, *[second] * 5)
+    result = narration.narrate_node(narrate_state(tmp_path))
+    transcript = json.loads(Path(result["transcript_path"]).read_text(encoding="utf-8"))
+    words = [word for segment in transcript["segments"] for word in segment["words"]]
+    assert " ".join(word["word"] for word in words) == SCRIPT
+    assert all(word["start"] < word["end"] for word in words)
+    assert [word["start"] for word in words] == sorted(word["start"] for word in words)
 
 
 def test_narrate_gives_up_on_unintelligible_sentence(monkeypatch, tmp_path):
@@ -304,6 +339,8 @@ def fake_llm(monkeypatch):
             calls.append(self.schema)
             if self.schema is schemas.NarrationScript:
                 return schemas.NarrationScript(theme="voz", text=SCRIPT)
+            if self.schema is schemas.SoundPlan:
+                return schemas.SoundPlan(emotions=["animacao", "confianca"], mood="")
             return schemas.ScenePlan(scenes=[{"start": 0, "title": "Sua voz", "icon": "microphone"}])
 
     monkeypatch.setattr(llm, "ChatOpenAI", lambda **_: FakeLLM())
@@ -362,6 +399,7 @@ def test_graph_from_example_to_video(monkeypatch, tmp_path):
         return shutil.copy2(example, Path(output_dir) / "input.mp4")
 
     monkeypatch.setattr(runner, "download_audio_impl", download)
+    fake_animation(monkeypatch, 5.8)
     steps = []
     runner.run_job(tmp_path, "ab12cd34", "https://youtu.be/a", profile, steps.append)
 
@@ -372,19 +410,19 @@ def test_graph_from_example_to_video(monkeypatch, tmp_path):
         "transcribe",
         "write_script",
         "narrate",
-        "plan_scenes",
-        "render",
+        "direct_sound",
+        "plan_animation",
+        "animate",
     ]
     job = next((tmp_path / "jobs").iterdir())
     info = inspect_media_impl(str(job / "output" / "output_final.mp4"), str(tmp_path))
     assert (info["width"], info["height"], info["has_audio"]) == (1080, 1920, True)
-    assert info["duration"] == pytest.approx(4.5, abs=0.2)
-    assert calls == [schemas.NarrationScript, schemas.ScenePlan]
-    assert not (job / "scenes").exists()
+    assert info["duration"] == pytest.approx(5.8, abs=0.2)
+    assert calls == [schemas.NarrationScript, schemas.SoundPlan]
 
 
 def test_route_input():
-    assert graph.route_input({"script_path": "roteiro.txt"}) == "narrate"
+    assert graph.route_input({"script_path": "roteiro.txt"}) == "prepare_speech"
     assert graph.route_input({"script_path": ""}) == "ingest"
 
 
@@ -400,12 +438,26 @@ def test_graph_from_script_to_video(monkeypatch, tmp_path):
     script = tmp_path / "jobs" / "ab12cd34" / "intermediate" / "roteiro.txt"
     script.parent.mkdir(parents=True)
     script.write_text(SCRIPT, encoding="utf-8")
+    fake_animation(monkeypatch, 5.8)
     steps = []
     output = runner.run_job(tmp_path, "ab12cd34", str(script), profile, steps.append)
 
-    assert steps == ["narrate", "plan_scenes", "render"]
+    assert steps == ["prepare_speech", "narrate", "direct_sound", "plan_animation", "animate"]
     assert inspect_media_impl(output, str(tmp_path))["has_audio"]
     assert json.loads((script.parent / "narracao.json").read_text(encoding="utf-8"))["text"] == SCRIPT
+    assert calls == [schemas.SoundPlan]
+
+
+@needs_ffmpeg
+def test_graph_without_voice_keeps_the_drawn_scenes(monkeypatch, tmp_path):
+    monkeypatch.setenv("OPENAI_API_KEY", "teste")
+    write_wav(tmp_path / "fala.wav", voice(130.81, 2))
+    calls = fake_llm(monkeypatch)
+    fake_transcriber(monkeypatch, "minha fala")
+    steps = []
+    output = runner.run_job(tmp_path, "ab12cd34", str(tmp_path / "fala.wav"), None, steps.append)
+    assert steps == ["ingest", "preprocess_audio", "transcribe", "plan_scenes", "render"]
+    assert inspect_media_impl(output, str(tmp_path))["has_audio"]
     assert calls == [schemas.ScenePlan]
 
 
@@ -420,3 +472,140 @@ def test_cli_rejects_link(monkeypatch, tmp_path, capsys, args, message):
         cli.main(args, root=tmp_path)
     assert message in capsys.readouterr().err
     assert not (tmp_path / "jobs").exists()
+
+
+HOOK, CTA = "E se sobrasse tempo na sua semana?", "Chama a gente na DM."
+GOOD = " ".join(["Uma tarefa por vez,"] * 15) + " fim."  # 61 palavras
+
+
+def speech_state(tmp_path, development="Mostre uma mesa cheia de papéis."):
+    folder = tmp_path / "intermediate"
+    folder.mkdir()
+    (folder / "roteiro.txt").write_text(f"{HOOK} {development} {CTA}", encoding="utf-8")
+    parts = {"hook": HOOK, "development": development, "cta": CTA}
+    (folder / "partes.json").write_text(json.dumps(parts), encoding="utf-8")
+    return {"job_dir": str(tmp_path), "script_path": str(folder / "roteiro.txt")}
+
+
+def speech(spoken, is_direction=True):
+    return schemas.SpeechCheck(is_direction=is_direction, spoken=spoken)
+
+
+def test_ready_speech_is_kept_word_for_word(monkeypatch, tmp_path):
+    fake_answers(monkeypatch, narration, speech("", is_direction=False))
+    assert narration.prepare_speech_node(speech_state(tmp_path)) == {}
+    assert not (tmp_path / "intermediate" / "fala.txt").exists()
+
+
+def test_direction_becomes_speech(monkeypatch, tmp_path):
+    asked = fake_answers(monkeypatch, narration, speech(GOOD))
+    result = narration.prepare_speech_node(speech_state(tmp_path))
+    assert result == {"script_path": str(tmp_path / "intermediate" / "fala.txt")}
+    assert Path(result["script_path"]).read_text(encoding="utf-8") == f"{HOOK} {GOOD} {CTA}"
+    assert "Mostre uma mesa" in asked[0]
+
+
+@pytest.mark.parametrize("bad", ["Curta demais.", "palavra " * 120, f"{GOOD} São 30 tarefas."])
+def test_bad_speech_is_asked_again_once(monkeypatch, tmp_path, bad):
+    state = speech_state(tmp_path)
+    asked = fake_answers(monkeypatch, narration, speech(bad), speech(GOOD))
+    assert narration.prepare_speech_node(state)
+    assert "PROBLEMA" in asked[1] and "PROBLEMA" not in asked[0]
+    (tmp_path / "intermediate" / "fala.txt").unlink()
+    fake_answers(monkeypatch, narration, speech(bad), speech(bad))
+    with pytest.raises(UserError, match="Escreva o Desenvolvimento como fala"):
+        narration.prepare_speech_node(state)
+    assert not (tmp_path / "intermediate" / "fala.txt").exists()
+
+
+def test_script_without_parts_skips_the_llm(monkeypatch, tmp_path):
+    state = speech_state(tmp_path)
+    (tmp_path / "intermediate" / "partes.json").unlink()
+    monkeypatch.setattr(narration, "get_llm", lambda: pytest.fail("chamou o LLM"))
+    assert narration.prepare_speech_node(state) == {}
+
+
+def sound_state(monkeypatch, tmp_path, moods=()):
+    folder = tmp_path / "intermediate"
+    folder.mkdir()
+    words = [{"word": w, "start": i * 0.2, "end": i * 0.2 + 0.2} for i, w in enumerate(SCRIPT.split())]
+    (folder / "narracao.json").write_text(json.dumps({"duration": 4, "segments": [{"words": words}]}), encoding="utf-8")
+    used = []
+    monkeypatch.setattr(sound, "finish_voice_impl", lambda wav, words, emotions, *args: used.append(emotions))
+    monkeypatch.setattr(sound, "load_catalog_impl", lambda *args: [Track("a", tuple(moods), 90, "")])
+    return used, {
+        "job_dir": str(tmp_path),
+        "root_dir": str(tmp_path),
+        "audio_clean_path": str(folder / "narracao.wav"),
+        "transcript_path": str(folder / "narracao.json"),
+        "log_path": str(folder / "pipeline.log"),
+    }
+
+
+def test_sound_plan_is_asked_again_once(monkeypatch, tmp_path):
+    _, state = sound_state(monkeypatch, tmp_path)
+    wrong, right = (schemas.SoundPlan(emotions=names, mood="") for names in (["animacao"], ["animacao"] * 2))
+    asked = fake_answers(monkeypatch, sound, wrong, right)
+    result = sound.direct_sound_node(state)
+    assert result == {"voice_path": str(tmp_path / "intermediate" / "voz.wav"), "mood": ""}
+    assert len(asked) == 2
+
+
+def test_wrong_plan_twice_uses_confidence(monkeypatch, tmp_path):
+    used, state = sound_state(monkeypatch, tmp_path)
+    fake_answers(monkeypatch, sound, *[schemas.SoundPlan(emotions=[], mood="")] * 2)
+    sound.direct_sound_node(state)
+    assert set(used[0]) == {"confianca"}
+
+
+def test_mood_comes_from_the_catalog(monkeypatch, tmp_path):
+    _, state = sound_state(monkeypatch, tmp_path, moods=["Happy", "Hopeful"])
+    unknown, known = (schemas.SoundPlan(emotions=["animacao"] * 2, mood=mood) for mood in ("Alegre", "Hopeful"))
+    asked = fake_answers(monkeypatch, sound, unknown, known)
+    assert sound.direct_sound_node(state)["mood"] == "Hopeful"
+    assert "Happy, Hopeful" in asked[0]
+
+    fake_answers(monkeypatch, sound, unknown, unknown)
+    assert sound.direct_sound_node(state)["mood"] == ""
+
+
+@pytest.mark.parametrize(
+    ("written", "spoken"),
+    [
+        ("Chama na DM: primeira conversa.", "Chama na dê eme: primeira conversa."),
+        ("A IA responde.", "A iá responde."),
+        ("Comenta FERIADO aqui.", "Comenta feriado aqui."),
+        ("Mande pelo WhatsApp ou CRM.", "Mande pelo WhatsApp ou CRM."),
+    ],
+)
+def test_spoken_form(written, spoken):
+    assert narration.spoken_form(written) == spoken
+
+
+def narrate_takes(monkeypatch, tmp_path, sentence, *heard):
+    said = []
+    monkeypatch.setattr(narration, "narrate_impl", lambda text, voice, out, root: (said.append(text), out)[1])
+    texts = iter(heard)
+
+    class Transcriber:
+        def invoke(self, args):
+            words = [{"word": word, "start": i, "end": i + 1} for i, word in enumerate(next(texts).split())]
+            return {"transcript": {"segments": [{"words": words}]}}
+
+    monkeypatch.setattr(narration, "transcribe_audio", Transcriber())
+    wav, words = narration._narrate_sentence({"root_dir": str(tmp_path), "voice_dir": ""}, sentence, tmp_path)
+    return said, Path(wav).stem, " ".join(word["word"] for word in words)
+
+
+def test_take_with_the_acronym_wins(monkeypatch, tmp_path):
+    sentence = "Quer saber mais sobre isso tudo hoje? Então chama na DM agora."
+    wrong = "Quer saber mais sobre isso tudo hoje? Então chama na dona agora."
+    right = "Quer saber mas sobre isto tudo hoje? Então chama na DAME agora."
+    said, take, caption = narrate_takes(monkeypatch, tmp_path, sentence, wrong, right, wrong, wrong, wrong)
+    assert "dê eme" in said[0] and take == "1" and caption == sentence
+
+
+def test_a_perfect_take_ends_the_search(monkeypatch, tmp_path):
+    sentence = "Um dois três quatro cinco seis sete oito nove dez."
+    said, take, _ = narrate_takes(monkeypatch, tmp_path, sentence, sentence.replace("dez", "deus"), sentence)
+    assert len(said) == 2 and take == "1"

@@ -12,7 +12,7 @@ service-account*.json
 kaggle.json
 secrets/
 
-# Artefatos por execução: gravações, transcrições e vídeos
+# Artefatos por execução: gravações, transcrições, cenas e vídeos
 jobs/
 
 # Perfil de voz: dado biométrico, nunca publicar

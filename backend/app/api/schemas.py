@@ -15,6 +15,11 @@ class NewJob(BaseModel):
 
 class JobDetail(Job):
     script: str | None = None
+    # Verdadeiro quando a IA transformou uma orientação de produção em fala.
+    rewritten: bool = False
+    # Texto que a publicação do vídeo precisa trazer.
+    credit: str | None = None
+    without_music: bool = False
 
 
 class Voice(BaseModel):
@@ -26,6 +31,7 @@ class Week(BaseModel):
     scripts: list[WeekScript] = []
     required: int = 0
     problem: str | None = None
+    notice: str | None = None
 
 
 class WeekChoice(BaseModel):

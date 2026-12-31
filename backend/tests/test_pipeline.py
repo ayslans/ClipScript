@@ -144,25 +144,37 @@ def test_render_keeps_original_voice(monkeypatch, tmp_path, with_music):
     assert info["duration"] == pytest.approx(2, abs=0.2)
 
 
+def filter_log(path, audio_filter):
+    cmd = ["ffmpeg", "-i", path, "-af", audio_filter, "-vn", "-f", "null", "-"]
+    return subprocess.run(cmd, capture_output=True, text=True, check=True).stderr
+
+
+def mean_volume(path, start, end):
+    log = filter_log(path, f"atrim={start}:{end},volumedetect")
+    return float(log.split("mean_volume: ")[1].split(" dB")[0])
+
+
+def loudness(path):
+    # O último "I:" é o do resumo, que mede o arquivo inteiro.
+    return float(filter_log(path, "ebur128").rsplit("I:", 1)[1].split("LUFS")[0])
+
+
+@pytest.fixture
+def voice(tmp_path):
+    """Quatro segundos de tom baixo e dois de silêncio."""
+    path = str(tmp_path / "voz.wav")
+    tone = "aevalsrc='0.1*sin(2*PI*440*t)*lt(t,4)':d=6:s=24000"
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", tone, path], check=True)
+    return path
+
+
 @pytest.mark.skipif(not shutil.which("ffmpeg"), reason="requer ffmpeg")
-def test_voice_has_reverb_tail(tmp_path):
-    video, voice, out = (str(tmp_path / name) for name in ("v.mp4", "voz.wav", "o.mp4"))
-    # Meio segundo de tom e 1,5 s de silêncio: o que soar no silêncio é reverb.
-    tone = "aevalsrc='0.5*sin(2*PI*440*t)*lt(t,0.5)':d=2:s=16000"
-    for args in (["color=s=320x240:d=2", video], [tone, voice]):
-        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", *args], check=True)
+def test_voice_has_no_reverb_tail(tmp_path, voice):
+    video, out = str(tmp_path / "v.mp4"), str(tmp_path / "o.mp4")
+    subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=s=320x240:d=6", video], check=True)
     ffmpeg.mux_voice_impl(video, voice, out, str(tmp_path))
-
-    def mean_volume(start, end):
-        audio_filter = f"atrim={start}:{end},volumedetect"
-        cmd = ["ffmpeg", "-i", out, "-af", audio_filter, "-vn", "-f", "null", "-"]
-        log = subprocess.run(cmd, capture_output=True, text=True, check=True).stderr
-        return float(log.split("mean_volume: ")[1].split(" dB")[0])
-
-    speech, tail, end = mean_volume(0.1, 0.4), mean_volume(0.6, 0.8), mean_volume(1.8, 2)
-    assert speech - 35 < tail < speech - 10
-    assert end < tail - 10
-    assert ffmpeg.inspect_media_impl(out, str(tmp_path))["duration"] == pytest.approx(2, abs=0.1)
+    assert mean_volume(out, 4.3, 5.5) < mean_volume(out, 1, 3) - 50
+    assert ffmpeg.inspect_media_impl(out, str(tmp_path))["duration"] == pytest.approx(6, abs=0.1)
 
 
 @pytest.mark.parametrize(

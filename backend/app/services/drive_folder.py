@@ -14,7 +14,9 @@ from app.core.errors import UserError
 logger = logging.getLogger("uvicorn.error")
 
 WEEK_FILE = "SEMANANEWROTEIROCOMPLETO.md"
+TEST_FILE = "NEW.md"  # só para testes: não mexe nos vídeos da semana
 WEEK_SIZE = 7
+ARCHIVE = "SEMANA-ANTERIOR"
 MAX_FILE_BYTES = 1_000_000
 
 
@@ -38,35 +40,55 @@ def video_name(slot: int) -> str:
     return f"SEMANANEW{slot}.mp4"
 
 
-def read_week_file() -> str:
+def read_scripts_file(name: str) -> str:
     with _open_folder() as folder:
-        path = folder / WEEK_FILE
+        path = folder / name
         if not path.is_file():
-            raise UserError(f"Coloque o arquivo {WEEK_FILE} na pasta do Google Drive.")
+            raise UserError(f"Coloque o arquivo {name} na pasta do Google Drive.")
         if path.stat().st_size > MAX_FILE_BYTES:
-            raise UserError(f"O arquivo {WEEK_FILE} é grande demais.")
+            raise UserError(f"O arquivo {name} é grande demais.")
         content = path.read_bytes()
     try:
         return content.decode("utf-8")
     except UnicodeDecodeError as error:
-        raise UserError(f"O arquivo {WEEK_FILE} precisa estar em UTF-8.") from error
+        raise UserError(f"O arquivo {name} precisa estar em UTF-8.") from error
 
 
-def clear_week() -> None:
+def read_week_file() -> str:
+    return read_scripts_file(WEEK_FILE)
+
+
+def archive_week() -> None:
+    """Move os vídeos atuais para ARCHIVE. O marcador impede que repetir uma mudança interrompida apague o já movido."""
+    names = [video_name(slot) for slot in range(WEEK_SIZE)]
     with _open_folder() as folder:
-        for slot in range(WEEK_SIZE):
-            (folder / video_name(slot)).unlink(missing_ok=True)
+        archive, marker = folder / ARCHIVE, folder / ARCHIVE / ".movendo"
+        current = [name for name in names if (folder / name).is_file()]
+        if not marker.exists():
+            if not current:
+                return
+            archive.mkdir(exist_ok=True)
+            for name in names:
+                (archive / name).unlink(missing_ok=True)
+            marker.touch()
+        for name in current:
+            os.replace(folder / name, archive / name)
+        marker.unlink()
 
 
-def save_week_video(video: Path, slot: int) -> None:
+def save_video(video: Path, name: str) -> None:
     if not video.is_file():
         raise UserError("O arquivo do vídeo não está mais no computador.")
     with _open_folder() as folder:
-        partial = folder / f"{video_name(slot)}.part"
+        partial = folder / f"{name}.part"
         try:
             # copy2 falharia: a pasta do Windows não aceita as permissões do Linux.
             shutil.copyfile(video, partial)
-            os.replace(partial, folder / video_name(slot))
+            os.replace(partial, folder / name)
         except OSError:
             partial.unlink(missing_ok=True)
             raise
+
+
+def save_week_video(video: Path, slot: int) -> None:
+    save_video(video, video_name(slot))

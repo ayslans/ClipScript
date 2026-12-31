@@ -15,11 +15,12 @@ const LINK_STEPS = [
   ["transcribe", "Ouvindo o exemplo"],
   ["write_script", "Escrevendo o roteiro"],
   ["narrate", "Narrando com a sua voz"],
-  ["plan_scenes", "Escolhendo as cenas"],
-  ["render", "Montando o vídeo"],
+  ["direct_sound", "Dando emoção à voz"],
+  ["plan_animation", "Escolhendo as cenas"],
+  ["animate", "Desenhando e animando"],
 ]
-// O roteiro da semana já vem pronto: começa na narração.
-const WEEK_STEPS = LINK_STEPS.slice(5)
+// O roteiro da semana já vem pronto: só vira fala e começa na narração.
+const WEEK_STEPS = [["prepare_speech", "Preparando a fala"], ...LINK_STEPS.slice(5)]
 
 export function JobDetail({ id }: { id: string }) {
   const { data: job } = useJob(id)
@@ -57,7 +58,7 @@ export function JobDetail({ id }: { id: string }) {
             className="h-2 w-full overflow-hidden rounded-full accent-primary"
           />
           <p className="text-sm text-muted-foreground">
-            Etapa {stepIndex + 1} de {steps.length}. Leva alguns minutos, e você pode fechar esta página.
+            {stepIndex >= 0 && `Etapa ${stepIndex + 1} de ${steps.length}. `}Leva alguns minutos, e você pode fechar esta página.
           </p>
         </div>
       )}
@@ -99,6 +100,17 @@ export function JobDetail({ id }: { id: string }) {
           <div className="flex flex-col items-start gap-5">
             <h2 className="text-xl font-semibold">Roteiro</h2>
             <p className="max-w-prose text-lg leading-relaxed">{job.script}</p>
+            {job.rewritten && (
+              <p className="max-w-prose font-medium">Parte desta fala foi escrita pela IA. Confira antes de postar.</p>
+            )}
+            {job.credit && (
+              <p className="max-w-prose">
+                Ao publicar, inclua na descrição: <strong className="select-all">{job.credit}</strong>
+              </p>
+            )}
+            {job.without_music && (
+              <p className="max-w-prose">Este vídeo saiu sem música porque o Coverr não respondeu.</p>
+            )}
             <a className={buttonVariants({ className: "h-11 px-4" })} href={`${videoUrl(job.id)}?download=1`}>
               <DownloadSimpleIcon weight="bold" aria-hidden />
               Baixar vídeo

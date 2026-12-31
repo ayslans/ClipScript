@@ -9,6 +9,7 @@ pocket-tts==4.0.1
 # pocket-tts 4.0.1 falha ao carregar com tokenizers 1.x
 tokenizers<0.23
 fastapi>=0.170
+httpx>=0.28
 uvicorn>=0.58
 yt-dlp[default]>=2026.12.12
 num2words>=0.5.14

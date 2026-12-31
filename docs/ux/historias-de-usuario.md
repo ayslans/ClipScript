@@ -2,7 +2,7 @@
 
 Perfis, funcionalidades e títulos seguem o [levantamento de requisitos](levantamento-de-requisitos.md). Os critérios de aceitação estão na [classificação de funcionalidades](classificacao-de-funcionalidades.md) e os códigos RF, nos [requisitos funcionais](requisitos-funcionais.md).
 
-Os benefícios descritos são uma leitura do produto (hipótese a validar). As histórias HU15, HU16 e HU17 são sugestões e ainda não existem no ClipScript (hipótese a validar).
+Os benefícios descritos são uma leitura do produto (hipótese a validar). As histórias HU15, HU16 e HU17 são sugestões e ainda não existem no ClipScript (hipótese a validar). A HU21 está implementada no código, ainda sem prova com um vídeo completo.
 
 ## 1. Funcionalidade: Preparação do ambiente e da voz
 
@@ -34,7 +34,7 @@ Como Criador de conteúdo, quero colar o link de um vídeo de exemplo, para pedi
 
 ### HU05: Receber um roteiro original narrado com a própria voz
 **Perfil:** Criador de conteúdo  
-**Requisitos:** RF21, RF22, RF23, RF24, RF25, RF26, RF27, RF28, RF29
+**Requisitos:** RF21, RF22, RF23, RF24, RF26, RF27, RF78, RF79, RF80
 
 Como Criador de conteúdo, quero receber um roteiro original narrado com a minha voz, para publicar um conteúdo próprio sobre o tema escolhido.
 
@@ -54,7 +54,7 @@ Como Criador de conteúdo, quero consultar a lista dos meus vídeos, para encont
 
 ### HU08: Tentar de novo um vídeo que falhou
 **Perfil:** Criador de conteúdo  
-**Requisitos:** RF05, RF19, RF20, RF38, RF39, RF40, RF41
+**Requisitos:** RF05, RF19, RF20, RF38, RF39, RF40, RF41, RF81
 
 Como Criador de conteúdo, quero entender a falha e tentar de novo, para obter o vídeo sem colar o link outra vez.
 
@@ -76,19 +76,19 @@ Como Criador de conteúdo, quero baixar o vídeo pronto, para publicá-lo nas mi
 
 ### HU11: Gerar um vídeo a partir de um áudio
 **Perfil:** Operador da instalação  
-**Requisitos:** RF04, RF11, RF12, RF25, RF26, RF27, RF28, RF29, RF46, RF47, RF48, RF49
+**Requisitos:** RF04, RF11, RF12, RF25, RF26, RF27, RF28, RF29, RF46, RF47, RF48, RF49, RF80
 
 Como Operador da instalação, quero gerar um vídeo a partir de uma fala gravada, para transformar o áudio em conteúdo visual sem editar.
 
 ### HU12: Adicionar legendas e gráficos a um vídeo gravado
 **Perfil:** Operador da instalação  
-**Requisitos:** RF04, RF11, RF12, RF26, RF48, RF49, RF50, RF51, RF52
+**Requisitos:** RF04, RF11, RF12, RF26, RF48, RF49, RF50, RF51, RF52, RF80
 
 Como Operador da instalação, quero adicionar legendas e gráficos a uma gravação, para destacar as ideias e manter a imagem original.
 
 ### HU13: Narrar um exemplo pela linha de comando
 **Perfil:** Operador da instalação  
-**Requisitos:** RF04, RF11, RF17, RF18, RF21, RF22, RF23, RF24, RF25, RF26, RF48, RF49, RF53, RF54
+**Requisitos:** RF04, RF11, RF17, RF18, RF21, RF22, RF23, RF24, RF26, RF48, RF49, RF53, RF54, RF78, RF79, RF80, RF81
 
 Como Operador da instalação, quero narrar um exemplo com a opção `--narrar`, para gerar o vídeo com a voz clonada sem abrir a página.
 
@@ -130,7 +130,7 @@ Como Criador de conteúdo, quero receber os vídeos da semana na minha pasta do 
 
 ### HU19: Escolher e gerar os vídeos da semana
 **Perfil:** Criador de conteúdo  
-**Requisitos:** RF72, RF73, RF74, RF75, RF76
+**Requisitos:** RF72, RF73, RF74, RF75, RF76, RF86, RF87, RF88
 
 Como Criador de conteúdo, quero escolher sete roteiros do meu arquivo e gerar todos com um clique, para preparar a semana de uma só vez.
 
@@ -141,3 +141,25 @@ Como Criador de conteúdo, quero escolher sete roteiros do meu arquivo e gerar t
 **Requisitos:** RF77
 
 Como Operador da instalação, quero que a API e o Swagger exijam login, para que só eu possa consultar e gerar vídeos por esse caminho.
+
+## 10. Funcionalidade: Cenas dos vídeos narrados
+
+### HU21: Ver cenas animadas que acompanham a fala
+**Perfil:** Criador de conteúdo  
+**Requisitos:** RF04, RF78, RF79, RF80, RF81, RF82
+
+Como Criador de conteúdo, quero ver cenas animadas que acompanham a fala, para publicar vídeos com um estilo único que mostrem o assunto de cada trecho.
+
+### HU23: Ouvir uma narração com emoção, efeitos e música
+**Perfil:** Criador de conteúdo  
+**Requisitos:** RF83, RF89, RF90, RF91
+
+Como Criador de conteúdo, quero que a narração varie de emoção e venha com efeitos e música do clima certo, para manter a atenção de quem assiste.
+
+## 11. Funcionalidade: Produção automática
+
+### HU22: Receber a semana pronta para conferir
+**Perfil:** Criador de conteúdo  
+**Requisitos:** RF84, RF85, RF86, RF87, RF88
+
+Como Criador de conteúdo, quero que os sete vídeos sejam criados quando eu colocar o arquivo na pasta, para só conferir o resultado no fim.

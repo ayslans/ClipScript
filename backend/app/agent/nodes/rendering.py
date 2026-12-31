@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+import os
 import shutil
 from pathlib import Path
 from typing import Any
@@ -45,6 +46,26 @@ def plan_scenes_node(state: PipelineState) -> dict[str, Any]:
     return {"storyboard_path": str(storyboard_path)}
 
 
+def add_music(state: PipelineState, voiced_mp4: str, final_mp4: str) -> None:
+    """Mistura a trilha, se houver. O arquivo final só aparece depois de pronto."""
+    partial_mp4 = str(Path(final_mp4).with_name("output_partial.mp4"))
+    if state.get("music_path"):
+        run_ffmpeg.invoke(
+            {
+                "action": "mix_ducking",
+                "input_path": voiced_mp4,
+                "music_path": state["music_path"],
+                "output_path": partial_mp4,
+                "music_volume": 0.25,
+                "allowed_root": state["root_dir"],
+                "log_path": state["log_path"],
+            }
+        )
+    else:
+        shutil.copy2(voiced_mp4, partial_mp4)
+    os.replace(partial_mp4, final_mp4)
+
+
 def render_node(state: PipelineState) -> dict[str, Any]:
     out_dir = Path(state["job_dir"]) / "output"
     raw_mp4 = str(out_dir / "render_raw.mp4")
@@ -78,21 +99,7 @@ def render_node(state: PipelineState) -> dict[str, Any]:
         }
     )
 
-    if state.get("music_path"):
-        run_ffmpeg.invoke(
-            {
-                "action": "mix_ducking",
-                "input_path": voiced_mp4,
-                "music_path": state["music_path"],
-                "output_path": final_mp4,
-                "music_volume": 0.25,
-                "allowed_root": state["root_dir"],
-                "log_path": state["log_path"],
-            }
-        )
-    else:
-        shutil.copy2(voiced_mp4, final_mp4)
-
+    add_music(state, voiced_mp4, final_mp4)
     return {"output_video_path": final_mp4, "status": "completed"}
 
 

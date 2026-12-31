@@ -57,12 +57,14 @@ O ClipScript recebe um áudio ou um vídeo falado em português, transcreve a fa
 |---|---|
 | **Áudio** | Vídeo vertical 1080x1920 com fundo em movimento, ícones, títulos e legendas. A IA escolhe os títulos e os ícones; o Python desenha cada quadro. |
 | **Vídeo** | O vídeo original na tela inteira, com legendas e gráficos por cima. A IA escreve a composição em HTML, CSS e GSAP, que é validada antes do render. |
-| **Link de um vídeo de exemplo** | Um vídeo novo sobre o mesmo tema: a IA escreve um roteiro original, e a sua voz clonada faz a narração. |
-| **Roteiros da semana** | Sete vídeos narrados com a sua voz, com o texto exato de um arquivo da sua pasta do Google Drive, salvos na mesma pasta. |
+| **Link de um vídeo de exemplo** | Um vídeo novo sobre o mesmo tema: a IA escreve um roteiro original, a sua voz clonada faz a narração e cenas animadas acompanham a fala. |
+| **Roteiros da semana** | Sete vídeos animados, narrados com a sua voz, a partir de um arquivo da sua pasta do Google Drive, salvos na mesma pasta. Podem ser criados sozinhos, toda semana. |
 
-Em todos os casos, a palavra falada fica em destaque na legenda e a voz recebe um reverb leve.
+Em todos os casos, a palavra falada fica em destaque na legenda. A voz é tratada para soar menos abafada e com volume constante.
 
-A transcrição e a clonagem da voz são feitas na sua máquina. O texto transcrito é enviado à API da OpenAI e, em entradas de vídeo, também algumas imagens do resultado.
+Nos vídeos narrados, cada cena é desenhada e animada por código. A IA escolhe, para cada trecho da fala, um entre 12 desenhos, a cor, as pessoas e os textos curtos. Ela também escolhe a emoção de cada frase e o clima da música. Movimento, legenda, efeitos sonoros e mixagem são feitos pelo ClipScript. A música vem do [Coverr](https://coverr.co).
+
+A transcrição e a clonagem da voz são feitas na sua máquina. O texto transcrito é enviado à API da OpenAI e, em entradas de vídeo, também algumas imagens do resultado. O Coverr só fornece a música: nada do roteiro é enviado a ele.
 
 <p align="right">(<a href="#readme-top">voltar ao topo</a>)</p>
 
@@ -75,7 +77,7 @@ A transcrição e a clonagem da voz são feitas na sua máquina. O texto transcr
 * [![Docker][Docker]][Docker-url]
 * [![GSAP][GSAP]][GSAP-url]
 
-Também usa [faster-whisper](https://github.com/SYSTRAN/faster-whisper) na transcrição, [Pocket TTS](https://huggingface.co/kyutai/pocket-tts) na voz, [yt-dlp](https://github.com/yt-dlp/yt-dlp) nos links, [FastAPI](https://fastapi.tiangolo.com/) na API, [Next.js](https://nextjs.org/) e [Three.js](https://threejs.org/) na página, [Pillow](https://python-pillow.org/) no desenho dos quadros e [HyperFrames](https://www.npmjs.com/package/hyperframes) nas composições sobre vídeo.
+Também usa [faster-whisper](https://github.com/SYSTRAN/faster-whisper) na transcrição, [Pocket TTS](https://huggingface.co/kyutai/pocket-tts) na voz, [yt-dlp](https://github.com/yt-dlp/yt-dlp) nos links, [FastAPI](https://fastapi.tiangolo.com/) na API, [Next.js](https://nextjs.org/) e [Three.js](https://threejs.org/) na página, [Pillow](https://python-pillow.org/) no desenho dos vídeos a partir de áudio e [HyperFrames](https://www.npmjs.com/package/hyperframes) nas animações.
 
 <p align="right">(<a href="#readme-top">voltar ao topo</a>)</p>
 
@@ -85,6 +87,7 @@ Também usa [faster-whisper](https://github.com/SYSTRAN/faster-whisper) na trans
 
 * [Docker](https://docs.docker.com/get-started/get-docker/) no Linux ou na WSL. A imagem ocupa cerca de 5 GB e já inclui Python, Node.js, FFmpeg, Chromium e as fontes.
 * Uma chave da [API da OpenAI](https://platform.openai.com/api-keys). Cada vídeo gerado consome créditos.
+* Opcional: uma chave da [API do Coverr](https://coverr.co/developers), para a música dos vídeos narrados.
 
 ### Instalação
 
@@ -103,7 +106,7 @@ Também usa [faster-whisper](https://github.com/SYSTRAN/faster-whisper) na trans
    mkdir -p backend/jobs backend/voices
    ```
 
-O `.env` e as pastas `jobs/` e `voices/` estão no `.gitignore`. Nunca publique a sua chave.
+Os arquivos `.env` e `.env.jwt` e as pastas `jobs/` e `voices/` estão no `.gitignore`. Nunca publique as suas chaves.
 
 <p align="right">(<a href="#readme-top">voltar ao topo</a>)</p>
 
@@ -129,11 +132,12 @@ O `.env` e as pastas `jobs/` e `voices/` estão no `.gitignore`. Nunca publique 
    read -rsp "Senha: " S; printf "API_JWT_SECRET=%s\nAPI_USER=admin\nAPI_PASSWORD='%s'\n" "$(openssl rand -hex 32)" "$S" > backend/.env.jwt; unset S
    ```
    Evite aspas simples e barra invertida na senha.
-5. Suba a API e a página. Os contêineres só iniciam depois dos passos 3 e 4:
+5. Para ter música, crie uma chave na [API do Coverr](https://coverr.co/developers) e preencha `COVERR_API_KEY` no `.env`. Sem ela, os vídeos saem sem música.
+6. Suba a API e a página. Os contêineres só iniciam depois dos passos 3 e 4:
    ```sh
    docker compose up -d --build
    ```
-6. Abra http://localhost:3000. Escolha os [roteiros da semana](#vídeos-da-semana) ou cole o link de um vídeo público do YouTube, Instagram ou TikTok, de até 10 minutos.
+7. Abra http://localhost:3000. Escolha os [roteiros da semana](#vídeos-da-semana) ou cole o link de um vídeo público do YouTube, Instagram ou TikTok, de até 10 minutos.
 
 A página acompanha cada etapa e, no fim, mostra o vídeo e o roteiro. Do exemplo só é aproveitado o tema: nenhuma imagem ou som dele entra no resultado. Use links de acordo com os termos de cada plataforma.
 
@@ -154,9 +158,23 @@ A página e a API ficam acessíveis apenas no seu computador. A página abre sem
 2. Na página, leia o texto de cada roteiro e marque sete. A ordem da escolha define o número de cada vídeo.
 3. Clique em "Gerar 7 vídeos". Eles são criados um por vez e salvos na pasta como `SEMANANEW0.mp4` a `SEMANANEW6.mp4`.
 
-A voz fala exatamente o texto mostrado na página, sem os rótulos, links, emojis e trechos entre colchetes. Cada roteiro pode ter até 300 palavras. Um número que a voz possa ler errado, como "24/7" ou "R$ 2 milhões", precisa ser escrito por extenso.
+Texto pronto é falado como está, sem os rótulos, links, emojis e trechos entre colchetes. Se o Desenvolvimento for uma orientação de produção, como "mostre três exemplos", a IA o transforma em fala, sem mudar o Gancho nem o CTA, e a página avisa para você conferir. Cada roteiro pode ter até 300 palavras. Um número que a voz possa ler errado, como "24/7" ou "R$ 2 milhões", precisa ser escrito por extenso. A voz lê bem "DM" e "IA"; evite outras siglas, como "CRM" e "PDF".
 
-Ao gerar uma nova semana, os vídeos `SEMANANEW` anteriores saem da pasta e continuam na página. Se a pasta estiver indisponível, o vídeo fica guardado e é salvo depois, sem nova geração.
+Ao gerar uma nova semana, os vídeos anteriores vão para a pasta `SEMANA-ANTERIOR`, que guarda só a última semana. Um vídeo que falha é refeito uma vez, sozinho. Se a pasta estiver indisponível, o vídeo fica guardado e é salvo depois, sem nova geração.
+
+No plano gratuito, o Coverr exige o texto "Videos by Coverr (coverr.co)" na descrição de cada publicação com música dele. A página do vídeo mostra o texto para copiar.
+
+#### Produção automática
+
+Com `PRODUCAO_AUTOMATICA=1` no `.env`, basta deixar o arquivo na pasta: em até 20 minutos, os sete primeiros roteiros válidos entram na fila, na ordem do arquivo. O ClipScript cria uma leva por semana, de segunda a domingo, e nunca repete o mesmo conteúdo. Cada leva usa créditos da OpenAI. O computador, a WSL e o Google Drive precisam estar ligados.
+
+Para testar sem mexer nos vídeos da semana, coloque até três roteiros em um arquivo `NEW.md` na pasta e rode, sem vídeo em criação:
+
+```sh
+docker compose exec api /opt/venv/bin/python -m app.cli --teste
+```
+
+Os vídeos são salvos como `TESTE0.mp4` a `TESTE2.mp4`.
 
 ### Pela linha de comando
 
@@ -166,27 +184,37 @@ Informe a pasta em que está a gravação e o nome do arquivo:
 docker run --rm --shm-size=1g --env-file backend/.env \
   -v clipscript-models:/models \
   -v "$PWD/backend/jobs:/app/jobs" \
-  -v "$PWD/backend/voices:/app/voices" \
   -v /caminho/da/pasta:/in:ro \
   clipscript /in/voz.mp3
 ```
 
-Para narrar com a sua voz, troque a última linha por `clipscript --narrar "https://..."`. O vídeo fica em `backend/jobs/<id>/output/output_final.mp4`. A primeira execução demora mais, porque baixa os modelos.
+Para narrar com a sua voz a partir de um link, use o contêiner da API, com os serviços ligados:
+
+```sh
+docker compose exec api /opt/venv/bin/python -m app.cli --narrar "https://..."
+```
+
+Esse comando não passa pela fila da página. Use-o quando não houver vídeo em criação.
+
+Nos dois casos, o vídeo fica em `backend/jobs/<id>/output/output_final.mp4`. A primeira execução demora mais, porque baixa os modelos.
 
 | Variável do `.env` | Padrão | Função |
 |---|---|---|
 | `OPENAI_API_KEY` | obrigatória | Chave da API da OpenAI |
 | `LLM_MODEL` | `gpt-6.1-terra` | Modelo que planeja as cenas |
+| `COVERR_API_KEY` | opcional | Chave da API do Coverr, só para a música |
+| `PRODUCAO_AUTOMATICA` | desligada | Com `1`, cria os vídeos quando o arquivo da semana chega à pasta |
 | `HF_TOKEN` | opcional | Token do Hugging Face, só para criar o perfil de voz |
-| `WHISPER_MODEL` | `medium` | Modelo de transcrição; `small` é mais rápido e menos preciso |
+| `WHISPER_MODEL` | `medium` | Modelo de transcrição; `small` é mais rápido e menos preciso. No Docker Compose, é sempre `small` |
 
 Cada frase da narração é conferida e refeita se pular ou repetir trechos. Clone apenas a sua própria voz: o perfil fica em `backend/voices/`, fora do Git.
 
 Para ajustar o resultado:
 
+* **Vídeos narrados:** desenhos em [`layouts.py`](backend/app/agent/drawings/layouts.py), emoção da voz em [`emotion.py`](backend/app/agent/tools/emotion.py) e som em [`effects.py`](backend/app/agent/tools/effects.py).
 * **Vídeos a partir de áudio:** cores, tamanhos e posições em [`scene_renderer.py`](backend/app/agent/tools/scene_renderer.py).
 * **Gráficos sobre vídeo:** guia visual em [`DESIGN.md`](backend/config/DESIGN.md).
-* **Reverb da voz:** `REVERB_GAIN` em [`ffmpeg.py`](backend/app/agent/tools/ffmpeg.py).
+* **Tratamento da voz:** `VOICE_FILTER` em [`ffmpeg.py`](backend/app/agent/tools/ffmpeg.py).
 
 Depois de alterar um desses arquivos, construa a imagem de novo.
 
@@ -195,11 +223,14 @@ Depois de alterar um desses arquivos, construa a imagem de novo.
 ## Próximos passos
 
 - [x] Vídeo a partir de áudio, desenhado em Python
-- [x] Reverb na voz
+- [x] Voz tratada, com volume constante
 - [x] Narração com a voz clonada
 - [x] Página para criar vídeos a partir de links
 - [x] Vídeos da semana salvos na pasta do Google Drive
 - [x] API e Swagger com login
+- [x] Vídeos narrados com animação por código, emoção na voz, efeitos e música
+- [x] Produção automática do arquivo semanal
+- [ ] Prova com uma semana inteira
 - [ ] Evitar palavras isoladas na segunda linha da legenda
 - [ ] Limitar o tamanho dos títulos e a duração mínima da última cena
 - [ ] Teste automático do fluxo completo com vídeo de entrada
@@ -236,6 +267,7 @@ Link do projeto: [https://github.com/ayslans/ClipScript](https://github.com/aysl
 
 * [Best-README-Template](https://github.com/othneildrew/Best-README-Template), modelo deste README
 * [Pocket TTS](https://huggingface.co/kyutai/pocket-tts), da Kyutai, modelo de voz sob licença CC BY 4.0
+* [Coverr](https://coverr.co), origem da música dos vídeos narrados
 * [Inter](https://rsms.me/inter/), fonte dos textos
 * [Font Awesome](https://fontawesome.com/v4/), ícones
 

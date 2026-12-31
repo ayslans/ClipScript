@@ -10,14 +10,12 @@ from pydantic import BaseModel, Field
 
 ALLOWED_FFMPEG_BINARIES = {"ffmpeg", "ffprobe"}
 
-# Ruído com queda exponencial simula a resposta de uma sala; exp(-5*t) define a duração da cauda.
-# REVERB_GAIN define a intensidade: mais dB, mais reverb.
-REVERB_GAIN = "20dB"
-REVERB_FILTER = (
-    "aevalsrc='(random(0)*2-1)*exp(-5*t)':d=1.2:s=48000[room];"
-    "[1:a]aresample=48000,asplit[dry][send];"
-    f"[send][room]afir,volume={REVERB_GAIN}[wet];"
-    "[dry][wet]amix=duration=first:normalize=0,alimiter=limit=0.9:level=false[voice]"
+# Tratamento escolhido pelo usuário: menos abafada, volume constante e sem eco.
+# O loudnorm devolve 192 kHz; por isso o aresample no fim.
+VOICE_FILTER = (
+    "highpass=f=80,equalizer=f=300:t=q:w=1:g=-2,equalizer=f=4000:t=q:w=1:g=2,"
+    "acompressor=threshold=-20dB:ratio=2.5:attack=10:release=120,"
+    "loudnorm=I=-16:TP=-1.5:LRA=11,aresample=48000"
 )
 
 
@@ -176,7 +174,7 @@ def mux_voice_impl(
     allowed_root: str = ".",
     log_path: str | None = None,
 ) -> str:
-    """Define a voz original, com reverb, como única faixa de áudio do vídeo renderizado."""
+    """Define a voz original, tratada, como única faixa de áudio do vídeo renderizado."""
     vid = validate_safe_path(video_path, allowed_root)
     voice = validate_safe_path(voice_path, allowed_root)
     out = validate_safe_path(output_path, allowed_root)
@@ -188,7 +186,8 @@ def mux_voice_impl(
             "-y",
             "-i", str(vid),
             "-i", str(voice),
-            "-filter_complex", REVERB_FILTER,
+            # Sem o aformat, o FFmpeg 5.1 não consegue definir os canais entre o aresample e o AAC.
+            "-filter_complex", f"[1:a]{VOICE_FILTER},aformat=channel_layouts=mono|stereo[voice]",
             "-map", "0:v:0",
             "-map", "[voice]",
             "-c:v", "copy",
@@ -199,6 +198,21 @@ def mux_voice_impl(
         ],
         log_path=Path(log_path) if log_path else None,
     )
+    return str(out)
+
+
+def mux_sound_impl(
+    input_mp4: str,
+    sound_wav: str,
+    output_mp4: str,
+    allowed_root: str = ".",
+    log_path: str | None = None,
+) -> str:
+    """Junta o som já mixado ao vídeo, sem filtrar nenhum dos dois."""
+    video, sound, out = (validate_safe_path(path, allowed_root) for path in (input_mp4, sound_wav, output_mp4))
+    streams = ["-map", "0:v:0", "-map", "1:a:0", "-c:v", "copy", "-c:a", "aac", "-b:a", "256k"]
+    args = ["-y", "-i", str(video), "-i", str(sound), *streams, "-movflags", "+faststart", str(out)]
+    _run_media_cmd("ffmpeg", args, Path(log_path) if log_path else None)
     return str(out)
 
 

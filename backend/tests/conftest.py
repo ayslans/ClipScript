@@ -1,10 +1,14 @@
 import json
 
 import pytest
-from fastapi.testclient import TestClient
-from helpers import SECRET, bearer
+from helpers import SECRET, open_client, write_week
 
-from app.main import create_app
+
+@pytest.fixture(autouse=True)
+def no_real_services(monkeypatch):
+    """O .env do desenvolvedor pode trazer valores reais; nenhum teste consulta o Coverr nem produz sozinho."""
+    monkeypatch.setenv("COVERR_API_KEY", "")
+    monkeypatch.setenv("PRODUCAO_AUTOMATICA", "")
 
 
 @pytest.fixture
@@ -23,5 +27,14 @@ def root(tmp_path, monkeypatch):
 
 @pytest.fixture
 def client(root):
-    with TestClient(create_app(root), base_url="http://localhost", headers=bearer()) as test_client:
+    with open_client(root) as test_client:
         yield test_client
+
+
+@pytest.fixture
+def folder(tmp_path_factory, monkeypatch):
+    path = tmp_path_factory.mktemp("drive")
+    monkeypatch.setenv("DRIVE_FOLDER", str(path))
+    monkeypatch.setattr("os.path.ismount", lambda target: True)
+    write_week(path)
+    return path

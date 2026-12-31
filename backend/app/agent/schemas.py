@@ -4,6 +4,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
+from app.agent.drawings.layouts import LAYOUTS, SceneChoice
+from app.agent.tools.emotion import Emotion
 from app.agent.tools.scene_renderer import ICONS
 
 
@@ -34,6 +36,34 @@ class ScenePlan(BaseModel):
 class NarrationScript(BaseModel):
     theme: str = Field(description="Tema do exemplo em uma frase.")
     text: str = Field(min_length=1, description="Roteiro em português, com 70 a 75 palavras.")
+
+
+class SpeechParts(BaseModel):
+    """As três partes de um roteiro da semana, já como texto falado."""
+
+    hook: str
+    development: str
+    cta: str
+
+
+class SpeechCheck(BaseModel):
+    is_direction: bool = Field(
+        description="Verdadeiro se o trecho orienta quem produz o vídeo, em vez de ser a fala do narrador."
+    )
+    spoken: str = Field(description="A fala que substitui o trecho; vazia quando is_direction é falso.")
+
+
+class SoundPlan(BaseModel):
+    emotions: list[Emotion] = Field(description="Uma emoção por frase, na ordem das frases.")
+    mood: str = Field(description="Clima da música de fundo.")
+
+
+class PlannedScene(SceneChoice):
+    layout: Literal[*LAYOUTS] = Field(description="Nome do desenho.")
+
+
+class AnimationPlan(BaseModel):
+    scenes: list[PlannedScene]
 
 
 class HyperFramesCodeBundle(BaseModel):

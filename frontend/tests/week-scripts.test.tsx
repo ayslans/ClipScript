@@ -18,6 +18,7 @@ const week = (count = 9, required = 7) => ({
   scripts: Array.from({ length: count }, (_, index) => script(index + 1)),
   required,
   problem: null as string | null,
+  notice: null as string | null,
 })
 
 function show(read: () => object = week, reply: { status?: number; body: unknown } = { status: 202, body: [weekJob] }) {
@@ -41,6 +42,16 @@ test("mostra o texto exato que será falado", async () => {
   expect(await screen.findAllByRole("checkbox")).toHaveLength(9)
   await userEvent.click((await row(2)).getByText("Ler o texto"))
   expect(screen.getByText("Fala 2.")).toBeVisible()
+})
+
+test("explica o que acontece com o texto e com os vídeos atuais", async () => {
+  show()
+  expect(await screen.findByText(/a IA o transforma em fala.*vão para a pasta SEMANA-ANTERIOR/)).toBeVisible()
+})
+
+test("mostra o aviso da produção automática", async () => {
+  show(() => ({ ...week(), notice: "Produção automática ligada." }))
+  expect(await screen.findByText("Produção automática ligada.")).toBeVisible()
 })
 
 test("numera na ordem da escolha e renumera ao desmarcar", async () => {
@@ -97,7 +108,7 @@ test("arquivo novo troca os roteiros e descarta a escolha antiga", async () => {
 })
 
 test("problema com o arquivo aparece no lugar da lista", async () => {
-  show(() => ({ scripts: [], required: 0, problem: "Coloque o arquivo na pasta." }))
+  show(() => ({ scripts: [], required: 0, problem: "Coloque o arquivo na pasta.", notice: null }))
   expect(await screen.findByRole("alert")).toHaveTextContent("Coloque o arquivo na pasta.")
   expect(screen.queryByRole("button")).toBeNull()
 })

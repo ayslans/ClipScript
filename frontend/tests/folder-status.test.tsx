@@ -6,7 +6,7 @@ import { JobDetail } from "@/components/job-detail"
 import { job, mockApi, renderWithQuery, weekJob } from "./helpers"
 
 const show = (changes: object) => {
-  const api = mockApi(() => ({ body: { ...weekJob, status: "completed", step: null, script: "Oi.", ...changes } }))
+  const api = mockApi(() => ({ body: { ...weekJob, status: "completed", step: null, script: "Oi.", rewritten: false, credit: null, without_music: false, ...changes } }))
   renderWithQuery(<JobDetail id={job.id} />)
   return api
 }
