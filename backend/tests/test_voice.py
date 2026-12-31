@@ -201,9 +201,17 @@ def test_short_sentence_accepts_the_same_sound(heard, accepted):
     assert (similarity >= narration.ACCEPTABLE_TAKE) is accepted
 
 
-def test_short_sentence_keeps_the_negation():
-    similarity = narration.text_similarity(["Não", "é", "obrigatório", "comparecer."], ["Obrigatório", "comparecer."])
-    assert similarity < narration.ACCEPTABLE_TAKE
+@pytest.mark.parametrize(
+    ("script", "heard"),
+    [
+        ("Não é obrigatório comparecer.", "Obrigatório comparecer."),
+        ("Não é obrigatório comparecer.", "É obrigatório comparecê."),
+        ("Você não precisa pagar nada para começar a usar hoje mesmo.", "Você precisa pagar nada para começar a usar hoje mesmo."),
+        ("Primeira conversa sem compromisso com a nossa equipe.", "Primeira conversa com compromisso com a nossa equipe."),
+    ],
+)
+def test_take_without_the_negation_is_refused(script, heard):
+    assert narration.text_similarity(script.split(), heard.split()) < narration.ACCEPTABLE_TAKE
 
 
 def test_long_sentence_is_compared_by_words():

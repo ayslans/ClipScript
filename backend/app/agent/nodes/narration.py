@@ -20,6 +20,7 @@ from app.core.errors import UserError
 
 NARRATION_TAKES = 5  # por frase
 ACCEPTABLE_TAKE = 0.75  # semelhança mínima entre o roteiro e a fala
+NEGATIONS = ("não", "nunca", "nem", "sem")  # perder uma delas inverte o sentido
 SHORT_SENTENCE, SAME_SOUND = 8, 0.9  # palavras; semelhança mínima entre as letras
 # shortcut: só as siglas medidas com a voz; "CRM" e "PDF" saem embolados de qualquer forma, acrescente ao achar a grafia.
 SPOKEN_ACRONYMS = {"DM": "dê eme", "IA": "iá"}
@@ -140,10 +141,10 @@ def _match_words(script: list[str], heard: list[str]) -> difflib.SequenceMatcher
 
 
 def text_similarity(script: list[str], heard: list[str]) -> float:
-    """De 0 a 1; trecho pulado ou repetido, com mais de duas palavras, vale 0."""
+    """De 0 a 1; trecho pulado ou repetido, com mais de duas palavras, ou negação perdida vale 0."""
     matcher = _match_words(script, heard)
     longest_gap = max((abs((i2 - i1) - (j2 - j1)) for _, i1, i2, j1, j2 in matcher.get_opcodes()), default=0)
-    if longest_gap > 2:
+    if longest_gap > 2 or any(matcher.a.count(word) != matcher.b.count(word) for word in NEGATIONS):
         return 0.0
     # "Dê ao agente" soa como "deu a gente": numa frase curta, a conta por palavras recusaria a fala certa.
     # Com duas palavras a menos, o som não é o mesmo: "Não é obrigatório" viraria "Obrigatório".
