@@ -14,7 +14,7 @@ from app.agent.schemas import NarrationScript, SpeechCheck, SpeechParts
 from app.agent.state import PipelineState
 from app.agent.tools.pacing import pace_speech_impl
 from app.agent.tools.score import transcribe_score_impl
-from app.agent.tools.voice import join_takes_impl, narrate_impl
+from app.agent.tools.voice import join_takes_impl, narrate_impl, return_free_memory
 from app.agent.tools.whisper import transcribe_audio
 from app.core.errors import UserError
 
@@ -228,6 +228,7 @@ def narrate_node(state: PipelineState) -> dict[str, Any]:
         folder = intermediate / "frases" / str(index)
         folder.mkdir(parents=True, exist_ok=True)
         takes.append(_narrate_sentence(state, sentence, folder))
+        return_free_memory()
 
     joined, offsets, joined_duration = join_takes_impl(
         [path for path, _ in takes], str(intermediate / "frases" / "juntas.wav"), root

@@ -95,3 +95,4 @@
 | RF89 | O sistema deve dar a cada frase da narração uma emoção, sem tremor na voz. | HU23 | Implementado |
 | RF90 | O sistema deve incluir efeitos sonoros no tempo dos movimentos e uma música com o clima do tema, abaixo da voz. | HU23 | Implementado |
 | RF91 | O sistema deve entregar o vídeo sem música e avisar quando o Coverr não responder. | HU23 | Implementado |
+| RF92 | O sistema deve repetir só a etapa interrompida quando a conexão com a OpenAI cair e, se ela não voltar, informar o motivo. | HU08, HU22 | Implementado |

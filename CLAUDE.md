@@ -54,6 +54,7 @@ Variáveis de ambiente (`.env`, lido por `load_dotenv`): `OPENAI_API_KEY` (obrig
 | `backend/app/agent/tools/scene_renderer.py` | Vídeo de entrada só de áudio: tempo das cenas e legendas, layout, desenho dos quadros e envio ao FFmpeg. `ICONS` é o vocabulário de ícones do LLM |
 | `backend/config/DESIGN.md` | Guia visual das entradas com vídeo, enviado inteiro ao LLM; valores iniciais neutros |
 | `backend/tests/test_pipeline.py` | Testes unitários e de integração com FFmpeg |
+| `backend/tests/test_runner.py` | Queda de conexão com a OpenAI e devolução de memória |
 | `backend/tests/test_python_render.py` | Testes do render em Python; exigem as fontes do contêiner |
 | `backend/tests/test_voice.py` | Testes de partitura, voz e narração; exigem as dependências do contêiner |
 | `backend/tests/test_week_scripts.py`, `test_week.py`, `test_auth.py` | Testes do arquivo semanal, da leva com a pasta e do acesso; `helpers.py` e `conftest.py` são comuns |
@@ -102,7 +103,7 @@ Com `--narrar` ou pela API (`voice_dir` no estado), o vídeo de exemplo só forn
                                    -> voz, efeitos e música -> output/output_final.mp4
 ```
 
-A IA só escolhe: emoção, clima, desenho, cor, pessoas e textos curtos. Posição, tempo, movimento e som são do código, e `plan_problems` recusa o plano fora das regras, com uma segunda chamada. `split_scenes` corta a fala em cenas de 2,5 a 6 s, de preferência no fim de uma frase; a última é sempre `dm`. `release_models` libera os modelos de voz antes do Chromium, pois os dois não cabem juntos na memória. O `check` olha cada cena já montada (`only_samples`), porque no meio de uma troca um texto cobre outro. O vídeo é conferido (faixas e duração) antes de virar `output_final.mp4`. Com música, `output/creditos.txt` guarda o crédito que a página mostra; sem música, `output/sem_musica.txt` faz a página avisar.
+A IA só escolhe: emoção, clima, desenho, cor, pessoas e textos curtos. Posição, tempo, movimento e som são do código, e `plan_problems` recusa o plano fora das regras, com uma segunda chamada. `split_scenes` corta a fala em cenas de 2,5 a 6 s, de preferência no fim de uma frase; a última é sempre `dm`. `release_models` libera os modelos de voz antes do Chromium, pois os dois não cabem juntos na memória, e `return_free_memory` devolve ao sistema o que sobra de cada frase; sem ela, o processo cresce a cada tomada. O `check` olha cada cena já montada (`only_samples`), porque no meio de uma troca um texto cobre outro. O vídeo é conferido (faixas e duração) antes de virar `output_final.mp4`. Com música, `output/creditos.txt` guarda o crédito que a página mostra; sem música, `output/sem_musica.txt` faz a página avisar.
 
 `write_composition` devolve os mesmos `Motion` que o `motion.js` executa, e `mix_sound_impl` os usa para pôr cada efeito no tempo. Tipo de movimento novo exige entrada em `SOUNDS` ou `SILENT`. Desenho novo entra em `LAYOUTS` e aparece na folha: `python -m app.agent.drawings.sheet saida.png`.
 
@@ -180,7 +181,7 @@ Os testes de render são pulados sem `ffmpeg`, e os de `test_python_render.py` e
 - Ao mudar os nós do fluxo narrado, atualize `LINK_STEPS` e `WEEK_STEPS` em `frontend/src/components/job-detail.tsx`.
 - Funções de roteamento são puras: sem E/S nem LLM.
 - Campo novo em `PipelineState` exige valor inicial em `run_job`. Guarde caminhos, não conteúdo volumoso.
-- Obtenha o LLM só por `get_llm()` e consuma respostas só por `with_structured_output` com modelo Pydantic. Não interprete texto livre.
+- Obtenha o LLM só por `get_llm()` e consuma respostas só por `with_structured_output` com modelo Pydantic. Não interprete texto livre. Não trate queda de conexão no nó: `CONNECTION_RETRY`, em `graph.py`, repete a etapa, então todo nó precisa poder rodar de novo.
 - Schemas Pydantic e os JSONs de `intermediate/` são contratos: ao mudar um campo, ajuste produtor, consumidores e prompts na mesma alteração.
 - Use os termos do domínio: job, transcript, storyboard, beat, scene, snapshot, render, attempt.
 - Grave artefatos apenas em `jobs/{job_id}/`. Reexecutar um nó deve sobrescrever sua saída, sem acumular efeitos.

@@ -3,6 +3,8 @@ from __future__ import annotations
 from typing import Literal
 
 from langgraph.graph import END, START, StateGraph
+from langgraph.types import RetryPolicy
+from openai import APIConnectionError
 
 from app.agent.nodes.animation import animate_node, plan_animation_node
 from app.agent.nodes.audio import ingest_node, preprocess_audio_node, transcribe_node
@@ -15,6 +17,11 @@ from app.agent.nodes.overlay import generate_code_node, storyboard_node, validat
 from app.agent.nodes.rendering import fail_node, plan_scenes_node, render_node
 from app.agent.nodes.sound import direct_sound_node
 from app.agent.state import PipelineState
+
+# Uma queda de conexão repete só a etapa, em vez de perder a narração pronta: até 12 minutos de espera.
+CONNECTION_RETRY = RetryPolicy(
+    initial_interval=30, backoff_factor=2, max_interval=300, max_attempts=6, retry_on=APIConnectionError
+)
 
 
 def route_input(state: PipelineState) -> Literal["ingest", "prepare_speech"]:
@@ -37,6 +44,7 @@ def route_after_validation(state: PipelineState) -> Literal["render", "retry", "
 
 def build_video_agent_graph():
     workflow = StateGraph(PipelineState)
+    workflow.set_node_defaults(retry_policy=CONNECTION_RETRY)
 
     workflow.add_node("ingest", ingest_node)
     workflow.add_node("preprocess_audio", preprocess_audio_node)

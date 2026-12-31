@@ -207,6 +207,8 @@ Nos dois casos, o vídeo fica em `backend/jobs/<id>/output/output_final.mp4`. A 
 | `HF_TOKEN` | opcional | Token do Hugging Face, só para criar o perfil de voz |
 | `WHISPER_MODEL` | `medium` | Modelo de transcrição; `small` é mais rápido e menos preciso. No Docker Compose, é sempre `small` |
 
+Se a conexão com a OpenAI cair, o ClipScript espera e repete só a etapa interrompida, por até 12 minutos de espera, sem refazer a narração. Reiniciar o computador ou o servidor ainda recomeça o vídeo.
+
 Cada frase da narração é conferida e refeita se pular ou repetir trechos. Clone apenas a sua própria voz: o perfil fica em `backend/voices/`, fora do Git.
 
 Para ajustar o resultado:
