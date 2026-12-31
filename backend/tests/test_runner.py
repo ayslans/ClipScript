@@ -56,8 +56,9 @@ def test_long_outage_is_explained(run):
 
 
 def test_other_errors_are_not_repeated(run):
-    result, calls = run(failures=1, error=ValueError("defeito"))
-    assert isinstance(result, ValueError)
+    error = ValueError("defeito")
+    result, calls = run(failures=1, error=error)
+    assert result is error  # UserError também é ValueError
     assert calls.count("som") == 1
 
 

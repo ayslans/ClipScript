@@ -18,7 +18,8 @@ from app.agent.nodes.rendering import fail_node, plan_scenes_node, render_node
 from app.agent.nodes.sound import direct_sound_node
 from app.agent.state import PipelineState
 
-# Uma queda de conexão repete só a etapa, em vez de perder a narração pronta: até 12 minutos de espera.
+# Uma queda de conexão repete só a etapa, em vez de perder a narração pronta. As esperas somam 12 minutos;
+# se a OpenAI aceitar o pedido e não responder, os prazos de `llm.py` levam a etapa a cerca de uma hora.
 CONNECTION_RETRY = RetryPolicy(
     initial_interval=30, backoff_factor=2, max_interval=300, max_attempts=6, retry_on=APIConnectionError
 )
