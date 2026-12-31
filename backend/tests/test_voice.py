@@ -201,6 +201,11 @@ def test_short_sentence_accepts_the_same_sound(heard, accepted):
     assert (similarity >= narration.ACCEPTABLE_TAKE) is accepted
 
 
+def test_short_sentence_keeps_the_negation():
+    similarity = narration.text_similarity(["Não", "é", "obrigatório", "comparecer."], ["Obrigatório", "comparecer."])
+    assert similarity < narration.ACCEPTABLE_TAKE
+
+
 def test_long_sentence_is_compared_by_words():
     script = ["Você", "pode", "começar", "pequeno", "com", "uma", "prévia", "real", "antes", "de", "ativar."]
     heard = ["Você", "pode", "começar", "pequeno", "com", "uma", "pele", "a", "real", "antes", "de", "ativar."]

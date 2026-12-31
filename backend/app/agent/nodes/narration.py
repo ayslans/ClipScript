@@ -146,7 +146,9 @@ def text_similarity(script: list[str], heard: list[str]) -> float:
     if longest_gap > 2:
         return 0.0
     # "Dê ao agente" soa como "deu a gente": numa frase curta, a conta por palavras recusaria a fala certa.
-    letters = _letters_ratio(matcher.a, matcher.b) if len(script) <= SHORT_SENTENCE else 0.0
+    # Com duas palavras a menos, o som não é o mesmo: "Não é obrigatório" viraria "Obrigatório".
+    is_comparable = len(script) <= SHORT_SENTENCE and abs(len(script) - len(heard)) <= 1
+    letters = _letters_ratio(matcher.a, matcher.b) if is_comparable else 0.0
     return max(matcher.ratio(), letters) if letters >= SAME_SOUND else matcher.ratio()
 
 
