@@ -214,6 +214,16 @@ def test_take_without_the_negation_is_refused(script, heard):
     assert narration.text_similarity(script.split(), heard.split()) < narration.ACCEPTABLE_TAKE
 
 
+def test_negation_heard_without_the_accent_counts():
+    script, heard = "Você não precisa pagar agora mesmo.", "Você nao precisa pagar agora mesmo."
+    assert narration.text_similarity(script.split(), heard.split()) == 1
+
+
+def test_only_equal_words_make_a_perfect_take():
+    similarity = narration.text_similarity(["Busque", "vovó", "para", "jantar."], ["Busque", "vovô", "para", "jantar."])
+    assert narration.ACCEPTABLE_TAKE <= similarity < 1
+
+
 def test_long_sentence_is_compared_by_words():
     script = ["Você", "pode", "começar", "pequeno", "com", "uma", "prévia", "real", "antes", "de", "ativar."]
     heard = ["Você", "pode", "começar", "pequeno", "com", "uma", "pele", "a", "real", "antes", "de", "ativar."]

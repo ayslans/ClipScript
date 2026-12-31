@@ -24,7 +24,7 @@ NEGATIONS = ("não", "nunca", "nem", "sem")  # perder uma delas inverte o sentid
 SHORT_SENTENCE, SAME_SOUND = 8, 0.9  # palavras; semelhança mínima entre as letras
 # shortcut: só as siglas medidas com a voz; "CRM" e "PDF" saem embolados de qualquer forma, acrescente ao achar a grafia.
 SPOKEN_ACRONYMS = {"DM": "dê eme", "IA": "iá"}
-HEARD_AS = {"dame": "dm"}  # como o Whisper escreve "dê eme"
+HEARD_AS = {"dame": "dm", "nao": "não"}  # "dame" é como o Whisper escreve "dê eme"
 MIN_WORDS, MAX_WORDS = 70, 110  # do vídeo inteiro, quando a IA escreve parte da fala
 MAX_PITCH_SHIFT = 5  # semitons; narração boa medida a 2,2 da voz gravada
 
@@ -150,7 +150,8 @@ def text_similarity(script: list[str], heard: list[str]) -> float:
     # Com duas palavras a menos, o som não é o mesmo: "Não é obrigatório" viraria "Obrigatório".
     is_comparable = len(script) <= SHORT_SENTENCE and abs(len(script) - len(heard)) <= 1
     letters = _letters_ratio(matcher.a, matcher.b) if is_comparable else 0.0
-    return max(matcher.ratio(), letters) if letters >= SAME_SOUND else matcher.ratio()
+    # Abaixo de 1: só palavras iguais encerram a busca pela melhor tomada.
+    return max(matcher.ratio(), min(letters, 0.99)) if letters >= SAME_SOUND else matcher.ratio()
 
 
 def _letters_ratio(script: list[str], heard: list[str]) -> float:
